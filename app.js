@@ -341,8 +341,16 @@ async function pruefeBild(datei) {
   return null;
 }
 
-// Macht aus Name und Vorname einen sicheren Dateinamen, z. B. Mueller_Anna_1766063400000.jpg
-function bildDateiname(name, vorname, zeitstempel) {
+// Initialen für den Ersatz-Avatar, z. B. "Anna", "Müller" -> "AM"
+function initialen(vorname, name) {
+  const v = (vorname || "").trim().charAt(0);
+  const n = (name || "").trim().charAt(0);
+  return ((v + n) || "?").toLocaleUpperCase("de");
+}
+
+// Macht aus Name und Vorname einen sicheren Dateinamen, z. B. Mueller_Anna_1766063400000.jpg.
+// zusatz (freiwillig) kennzeichnet erzeugte Bilder: Mueller_Anna_1766063400000_KI.jpg
+function bildDateiname(name, vorname, zeitstempel, zusatz) {
   function teil(text) {
     const sauber = text
       .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue")
@@ -353,7 +361,40 @@ function bildDateiname(name, vorname, zeitstempel) {
       .slice(0, 40);
     return sauber || "x";
   }
-  return teil(name) + "_" + teil(vorname) + "_" + zeitstempel + ".jpg";
+  return teil(name) + "_" + teil(vorname) + "_" + zeitstempel + (zusatz ? "_" + zusatz : "") + ".jpg";
+}
+
+// --- KI-Bild für Teilnehmer ohne eigenes Bild ---
+
+// Kostenloser KI-Bilddienst ohne Schlüssel. Gesendet wird nur die Stil-Beschreibung, nie Namen oder Fotos.
+const KI_DIENST = "https://image.pollinations.ai/prompt/";
+const KI_WARTEZEIT_MS = 45000;
+const KI_BILDGROESSE = 512;
+const KI_STILE = {
+  figur: "friendly cartoon avatar portrait of a smiling person, flat vector illustration, simple pastel background",
+  tier: "cute friendly animal mascot avatar, flat vector illustration, simple pastel background",
+  landschaft: "peaceful landscape with mountains and a lake at sunset, soft digital painting",
+  abstrakt: "colorful abstract geometric art, soft gradients, modern"
+};
+
+function kiAdresse(stil, seed) {
+  return KI_DIENST + encodeURIComponent(KI_STILE[stil] || KI_STILE.figur) +
+    "?width=" + KI_BILDGROESSE + "&height=" + KI_BILDGROESSE + "&nologo=true&seed=" + seed;
+}
+
+// Einfacher Zufallsgenerator mit Startwert: gleicher Name -> gleiche Farben beim Ersatz-Avatar
+function zufallMitStart(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return function () {
+    h = Math.imul(h ^ (h >>> 15), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  };
 }
 
 // Holt aus "Bilder/datei.jpg" den reinen Dateinamen. Gibt null zurück, wenn der Pfad nicht passt.
@@ -481,8 +522,8 @@ function speichere() {
 }
 
 // Speichert ein Bild im Ordner Bilder und gibt den Pfad zurück, z. B. "Bilder/Mueller_Anna_123.jpg"
-async function schreibeBild(datei, daten) {
-  const name = bildDateiname(daten.name, daten.vorname, Date.now());
+async function schreibeBild(datei, daten, zusatz) {
+  const name = bildDateiname(daten.name, daten.vorname, Date.now(), zusatz);
   const handle = await bilderOrdner.getFileHandle(name, { create: true });
   const schreiber = await handle.createWritable();
   await schreiber.write(datei);
@@ -851,6 +892,153 @@ function schliesseBildPopup() {
   el("bild-popup").close();
 }
 
+// --- KI-Bild oder Ersatz-Bild für Teilnehmer ohne eigenes Bild ---
+
+// Fragt, ob ein Bild erstellt werden soll. Antwort: "ki", "ohne" oder "zurueck".
+// Die Antwort wird direkt beim Klick gelesen (nicht erst beim "close"-Ereignis,
+// das der Browser manchmal verspätet schickt – dann zählte sonst eine alte Antwort).
+function frageNachKiBild(daten) {
+  return new Promise(function (fertig) {
+    const dialog = el("ki-dialog");
+    el("ki-dialog-name").textContent = daten.vorname + " " + daten.name;
+
+    function antworte(wahl) {
+      dialog.removeEventListener("click", beiKlick);
+      dialog.removeEventListener("cancel", beiEsc);
+      dialog.removeEventListener("close", beiSchliessen);
+      if (dialog.open) dialog.close();
+      fertig(wahl);
+    }
+    function beiKlick(ereignis) {
+      const knopf = ereignis.target.closest("button[data-wahl]");
+      if (knopf) antworte(knopf.dataset.wahl);
+    }
+    function beiEsc(ereignis) {
+      ereignis.preventDefault();
+      antworte("zurueck");
+    }
+    // Falls der Browser den Dialog trotzdem selbst schließt: wie "Zurück".
+    // Ein verspätetes close-Ereignis von früher wird ignoriert, solange der Dialog offen ist.
+    function beiSchliessen() {
+      if (!dialog.open) antworte("zurueck");
+    }
+
+    dialog.addEventListener("click", beiKlick);
+    dialog.addEventListener("cancel", beiEsc);
+    dialog.addEventListener("close", beiSchliessen);
+    dialog.showModal();
+    el("ki-erstellen").focus();
+  });
+}
+
+function zeigeKiStatus(text) {
+  el("ki-status").textContent = text;
+  el("ki-status").hidden = !text;
+}
+
+// Wandelt ein beliebiges Bild in ein JPG mit 512 x 512 Pixeln um
+async function alsJpeg(quelle) {
+  const bild = await createImageBitmap(quelle);
+  const leinwand = document.createElement("canvas");
+  leinwand.width = KI_BILDGROESSE;
+  leinwand.height = KI_BILDGROESSE;
+  const stift = leinwand.getContext("2d");
+  // Mittig zuschneiden, damit nichts verzerrt wird
+  const seite = Math.min(bild.width, bild.height);
+  stift.drawImage(bild, (bild.width - seite) / 2, (bild.height - seite) / 2, seite, seite,
+    0, 0, KI_BILDGROESSE, KI_BILDGROESSE);
+  if (bild.close) bild.close();
+  return leinwandAlsJpeg(leinwand);
+}
+
+function leinwandAlsJpeg(leinwand) {
+  return new Promise(function (fertig, fehler) {
+    leinwand.toBlob(function (blob) {
+      if (blob) fertig(blob);
+      else fehler(new Error("Das Bild konnte nicht als JPG erstellt werden."));
+    }, "image/jpeg", 0.9);
+  });
+}
+
+// Holt ein Bild vom KI-Dienst. Wirft einen Fehler mit verständlicher Meldung, wenn es nicht klappt.
+async function holeKiBild(stil) {
+  const abbruch = new AbortController();
+  const uhr = setTimeout(function () { abbruch.abort(); }, KI_WARTEZEIT_MS);
+  try {
+    let antwort;
+    try {
+      antwort = await fetch(kiAdresse(stil, Math.floor(Math.random() * 1000000)), { signal: abbruch.signal });
+    } catch (fehler) {
+      if (fehler.name === "AbortError") throw new Error("Der KI-Dienst hat nicht innerhalb von 45 Sekunden geantwortet");
+      throw new Error("Der KI-Dienst ist nicht erreichbar (keine Internetverbindung?)");
+    }
+    if (antwort.status === 402 || antwort.status === 429) {
+      throw new Error("Der kostenlose KI-Dienst erlaubt nur etwa 1 Bild alle 45 Sekunden");
+    }
+    if (!antwort.ok) throw new Error("Der KI-Dienst ist gerade überlastet (Fehler " + antwort.status + ")");
+    const typ = antwort.headers.get("content-type") || "";
+    if (typ.indexOf("image/") !== 0) throw new Error("Der KI-Dienst hat kein Bild geliefert");
+    const jpg = await alsJpeg(await antwort.blob());
+    if (jpg.size > MAX_BILD_BYTES) throw new Error("Das KI-Bild ist größer als 2 MB");
+    return jpg;
+  } finally {
+    clearTimeout(uhr);
+  }
+}
+
+// Erstellt ohne Internet ein buntes Bild mit den Initialen (Ersatz, wenn der KI-Dienst nicht klappt)
+function erzeugeErsatzBild(daten) {
+  const zufall = zufallMitStart(namensSchluessel(daten.vorname + " " + daten.name));
+  const g = KI_BILDGROESSE;
+  const leinwand = document.createElement("canvas");
+  leinwand.width = g;
+  leinwand.height = g;
+  const stift = leinwand.getContext("2d");
+
+  // Farbverlauf als Hintergrund
+  const farbton = Math.floor(zufall() * 360);
+  const verlauf = stift.createLinearGradient(0, 0, g, g);
+  verlauf.addColorStop(0, "hsl(" + farbton + ", 70%, 55%)");
+  verlauf.addColorStop(1, "hsl(" + ((farbton + 60 + zufall() * 80) % 360) + ", 70%, 35%)");
+  stift.fillStyle = verlauf;
+  stift.fillRect(0, 0, g, g);
+
+  // Ein paar halb durchsichtige Kreise
+  for (let i = 0; i < 7; i++) {
+    stift.beginPath();
+    stift.arc(zufall() * g, zufall() * g, 40 + zufall() * 140, 0, Math.PI * 2);
+    stift.fillStyle = "hsla(" + Math.floor(zufall() * 360) + ", 80%, 75%, 0.22)";
+    stift.fill();
+  }
+
+  // Initialen in die Mitte
+  stift.fillStyle = "#ffffff";
+  stift.font = "bold 200px Arial, sans-serif";
+  stift.textAlign = "center";
+  stift.textBaseline = "middle";
+  stift.shadowColor = "rgba(0, 0, 0, 0.35)";
+  stift.shadowBlur = 16;
+  stift.fillText(initialen(daten.vorname, daten.name), g / 2, g / 2 + 10);
+
+  return leinwandAlsJpeg(leinwand);
+}
+
+// Erstellt ein Bild: zuerst mit KI, sonst als Ersatz. Ergebnis: { blob, zusatz, meldung }
+async function erstelleBild(daten, stil) {
+  try {
+    const blob = await holeKiBild(stil);
+    return { blob: blob, zusatz: "KI", meldung: "KI-Bild für " + daten.vorname + " " + daten.name + " erstellt." };
+  } catch (fehler) {
+    const blob = await erzeugeErsatzBild(daten);
+    return {
+      blob: blob,
+      zusatz: "Avatar",
+      meldung: fehler.message + ". Deshalb wurde für " + daten.vorname + " " + daten.name +
+        " ein Ersatz-Bild mit den Initialen erstellt. Über „Bearbeiten“ kann man es später ersetzen."
+    };
+  }
+}
+
 // --- Felder sofort prüfen, wenn man sie verlässt ---
 
 // Aktuelle Hinweise pro Feld, z. B. { telefon: "Die Telefonnummer muss mit 0 beginnen ..." }
@@ -960,8 +1148,23 @@ async function formularAbschicken(ereignis) {
     return;
   }
 
+  // Kein eigenes Bild gewählt und noch keins vorhanden? Dann fragen, ob eins erstellt werden soll.
+  const bisher = bearbeiteId !== null
+    ? teilnehmer.find(function (x) { return x.id === bearbeiteId; })
+    : null;
+  let kiWahl = "ohne";
+  if (!bildDatei && !(bisher && bisher.bild)) {
+    kiWahl = await frageNachKiBild(daten);
+    if (kiWahl === "zurueck") {
+      el("btn-eintragen").focus();
+      return;
+    }
+  }
+
   beschaeftigt = true;
   formularFreigeben();
+  zeigeKiStatus("");
+  let kiMeldung = "";
   try {
     const alt = bearbeiteId !== null
       ? teilnehmer.find(function (x) { return x.id === bearbeiteId; })
@@ -969,7 +1172,12 @@ async function formularAbschicken(ereignis) {
     let bild = alt ? alt.bild : "";
     let altesBild = "";
 
-    if (bildDatei) {
+    if (kiWahl === "ki") {
+      zeigeKiStatus("⏳ Bild wird erstellt … das kann bis zu 45 Sekunden dauern.");
+      const ergebnis = await erstelleBild(daten, el("ki-stil").value);
+      bild = await schreibeBild(ergebnis.blob, daten, ergebnis.zusatz);
+      kiMeldung = ergebnis.meldung;
+    } else if (bildDatei) {
       if (bild) altesBild = bild;
       bild = await schreibeBild(bildDatei, daten);
     } else if (alt && el("bild-entfernen").checked) {
@@ -991,7 +1199,9 @@ async function formularAbschicken(ereignis) {
     const gespeichert = await speichere();
     // Altes Bild erst löschen, wenn liste.txt sicher nicht mehr darauf zeigt
     if (gespeichert && altesBild) await loescheBild(altesBild);
+    zeigeKiStatus(kiMeldung);
   } catch (fehler) {
+    zeigeKiStatus("");
     el("hinweis").textContent = "Das Bild konnte nicht gespeichert werden: " + fehler.message;
   } finally {
     beschaeftigt = false;

@@ -649,6 +649,55 @@ dialog#bild-popup::backdrop {
   border-radius: var(--radius-klein);
 }
 
+/* --- Frage nach einem KI-Bild --- */
+dialog#ki-dialog {
+  width: min(520px, 92vw);
+  padding: 22px 24px;
+  background: var(--karte);
+  color: var(--text);
+  border: 1px solid var(--karte-rand);
+  border-radius: var(--radius);
+}
+
+dialog#ki-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(4px);
+}
+
+#ki-dialog h2 {
+  margin: 0 0 10px 0;
+  font-size: 1.3em;
+}
+
+#ki-dialog .feld > span {
+  font-weight: bold;
+}
+
+#ki-dialog select {
+  width: 100%;
+}
+
+.ki-datenschutz {
+  margin: 0 0 18px 0;
+  font-size: 0.9em;
+  color: var(--text-leise);
+}
+
+#ki-dialog .knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Meldung unter dem Formular: Bild wird erstellt / wurde erstellt */
+.ki-status {
+  margin: 14px 0 0 0;
+  padding: 10px 14px;
+  background: #16181c;
+  border-left: 4px solid var(--akzent-hell);
+  border-radius: var(--radius-klein);
+}
+
 /* --- Liste drucken oder versenden --- */
 .ausgabe-zeile {
   display: flex;

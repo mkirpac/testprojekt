@@ -124,6 +124,30 @@ Die Nutzer brauchen keine Computerkenntnisse. Die Seite muss ohne Erklärung bed
   - Die Knöpfe sind gesperrt, solange es keine Einträge gibt. Ist die gewählte Auswahl leer, erscheint ein Hinweis.
   - Hinweis zum Datenschutz: Die Liste enthält Telefonnummern und E-Mail-Adressen. Sie sollte nur an Personen
     gesendet werden, die diese Daten haben dürfen.
+- M19: KI-Bild für Teilnehmer ohne eigenes Bild:
+  - Klickt man auf „Eintragen“ bzw. „Speichern“, ohne ein Bild ausgesucht zu haben, und hat der Eintrag
+    noch kein Bild, erscheint ein Fenster „Kein Bild ausgewählt“ mit dem Namen der Person.
+    (Keine Frage, wenn ein eigenes Bild gewählt ist, der Eintrag schon ein Bild hat oder beim Bearbeiten
+    „Bild entfernen“ angehakt ist.)
+  - Im Fenster wählt man die Art des Bildes: Figur (gezeichnet), Tier, Landschaft oder Abstrakt.
+  - Drei Knöpfe:
+    - **„✨ KI-Bild erstellen“**: Das Bild wird erstellt und zusammen mit dem Eintrag gespeichert.
+      Während des Wartens steht unter dem Formular „Bild wird erstellt … bis zu 45 Sekunden“.
+    - **„Ohne Bild speichern“**: Der Eintrag wird wie bisher ohne Bild gespeichert.
+    - **„Zurück“** (oder Esc-Taste): Es wird nichts gespeichert, die Eingaben bleiben im Formular.
+  - Das Bild erstellt der kostenlose Dienst **pollinations.ai** im Internet (kein Konto und kein Schlüssel nötig).
+    Gesendet wird **nur die Beschreibung der Bildart** (zum Beispiel „cute friendly animal mascot avatar …“),
+    **keine Namen, Fotos oder anderen Daten**. Das steht auch als Hinweis im Fenster.
+  - Das Bild wird auf 512 × 512 Pixel gebracht (mittig zugeschnitten, nicht verzerrt), als JPG gespeichert
+    und im Ordner `Bilder` mit der Endung `_KI.jpg` abgelegt, zum Beispiel `Fischer_Tom_1797600240424_KI.jpg`.
+  - **Ersatz-Bild:** Antwortet der Dienst nicht innerhalb von 45 Sekunden, ist er überlastet, ist das Limit
+    erreicht oder fehlt das Internet, erstellt die App selbst ein buntes Bild mit den Initialen
+    (zum Beispiel „SK“ für Sara Klein) und speichert es mit der Endung `_Avatar.jpg`.
+    Eine Meldung unter dem Formular nennt den Grund. Der Eintrag wird in jedem Fall gespeichert.
+  - Das erstellte Bild kann man wie jedes andere Bild über „Bearbeiten“ ersetzen oder entfernen.
+  - Grenzen des kostenlosen Dienstes: höchstens etwa 1 Bild alle 45 Sekunden pro Internetanschluss,
+    manchmal überlastet; im Bild steht unten rechts ein kleines „pollinations.ai“-Logo.
+    Der Dienst ist keine Programm-Bibliothek, sondern wird nur über eine Internet-Adresse aufgerufen.
 
 ### Soll (wichtig, aber nicht zwingend für die erste Version)
 
@@ -137,7 +161,8 @@ Die Nutzer brauchen keine Computerkenntnisse. Die Seite muss ohne Erklärung bed
   (Die Liste kann aber über das eigene E-Mail-Programm verschickt werden, siehe M18.)
 - Kein direktes Erzeugen von PDF-Dateien ohne Druckfenster (bräuchte eine externe Bibliothek).
 - Keine Speicherung in einer Datenbank. Die Ablage ist nur `liste.txt` und der Ordner `Bilder`.
-- Kein Zuschneiden, Drehen oder Verkleinern von Bildern.
+- Kein Zuschneiden, Drehen oder Verkleinern von hochgeladenen Bildern (nur KI-Bilder werden auf 512 × 512 Pixel gebracht).
+- Keine KI-Bilder aus echten Fotos oder aus Namen der Teilnehmer (Datenschutz, siehe M19).
 - Keine anderen Bildformate als JPG (also kein PNG, HEIC usw.).
 
 ## 4. Daten
@@ -191,6 +216,8 @@ Müller;Anna;0170 1234567;anna.mueller@example.de;ja;Bilder/Mueller_Anna_1766063
 - Dateiname eines Bildes: `Name_Vorname_Zeitstempel.jpg`.
   Umlaute werden umgeschrieben (ü → ue), Sonderzeichen durch `_` ersetzt.
   Der Zeitstempel sorgt dafür, dass zwei Personen mit gleichem Namen sich nicht gegenseitig das Bild überschreiben.
+- Erstellte Bilder (M19) haben eine Endung: `Name_Vorname_Zeitstempel_KI.jpg` (vom KI-Dienst)
+  bzw. `Name_Vorname_Zeitstempel_Avatar.jpg` (Ersatz-Bild mit Initialen).
 
 ## 5. Oberfläche
 
@@ -241,6 +268,8 @@ Müller;Anna;0170 1234567;anna.mueller@example.de;ja;Bilder/Mueller_Anna_1766063
 - Die App ist zusätzlich online unter https://mkirpac.github.io/testprojekt/ erreichbar (GitHub Pages).
   Auch dort werden `liste.txt` und `Bilder` nur im gewählten Ordner **auf dem eigenen Gerät** gespeichert,
   nie auf GitHub. So bleiben die persönlichen Daten der Teilnehmer privat.
+- Einzige Verbindung ins Internet: Wählt man „KI-Bild erstellen“ (M19), fragt die App bei pollinations.ai
+  ein Bild an. Dabei werden keine persönlichen Daten gesendet. Alles andere funktioniert ohne Internet.
 
 ### Wie die App mit dem Ordner arbeitet
 
@@ -299,7 +328,7 @@ Die App gilt als fertig, wenn alle folgenden Prüfungen klappen (in Chrome oder 
 22. Ich öffne eine alte `liste.txt` ohne Spalte „Bild“. Alle Einträge werden geladen.
 23. Ich öffne die App in Firefox. Ein verständlicher Hinweis erklärt, dass Chrome oder Edge nötig ist.
 24. Der Hintergrund ist schwarz, die Schrift ist weiß, Arial, 15 px.
-25. Die Seite lädt keine Dateien aus dem Internet (keine externen Bibliotheken).
+25. Die Seite lädt keine Dateien aus dem Internet (keine externen Bibliotheken). Einzige Ausnahme: das KI-Bild (M19).
 26. Ich klicke auf ein Vorschaubild. Ein Popup mit dem großen Bild öffnet sich. Mit „Schließen“ verschwindet es wieder.
 27. Ich öffne ein Bild mit 3000 × 1500 Pixeln. Es wird 1200 × 600 Pixel groß angezeigt (gleiches Seitenverhältnis).
 28. Ich öffne ein Bild mit 300 × 200 Pixeln. Es wird in Originalgröße 300 × 200 Pixel angezeigt.
@@ -348,3 +377,14 @@ Die App gilt als fertig, wenn alle folgenden Prüfungen klappen (in Chrome oder 
 61. Es gibt noch keine Einträge. Die Knöpfe „Drucken“, „Als PDF speichern“ und „Per E-Mail senden“ sind gesperrt.
 62. Ich drucke „Alle Einträge“. Zuerst steht der Block „Nehmen teil“, dann „Nehmen nicht teil“, dann (falls vorhanden)
     „Ohne Angabe zur Teilnahme“, jeweils mit Anzahl. Innerhalb jedes Blocks ist alphabetisch nach Name sortiert.
+63. Ich trage eine Person ohne Bild ein und klicke „Eintragen“. Das Fenster „Kein Bild ausgewählt“ erscheint mit ihrem Namen.
+64. Ich klicke im Fenster auf „Zurück“ (oder drücke Esc). Es wird nichts gespeichert, meine Eingaben stehen noch im Formular.
+65. Ich klicke auf „Ohne Bild speichern“. Der Eintrag wird ohne Bild gespeichert.
+66. Ich wähle „Tier“ und klicke auf „✨ KI-Bild erstellen“. Nach einer Wartezeit erscheint in der Tabelle ein Tier-Bild,
+    im Ordner `Bilder` liegt eine Datei mit `_KI.jpg`, und eine Meldung bestätigt das.
+67. Ich ziehe den Netzwerkstecker (oder schalte WLAN aus) und klicke auf „✨ KI-Bild erstellen“. Der Eintrag wird mit einem
+    bunten Bild mit Initialen gespeichert (`_Avatar.jpg`), und eine Meldung nennt den Grund.
+68. Ich erstelle zwei KI-Bilder direkt nacheinander. Beim zweiten meldet die App das Limit des kostenlosen Dienstes
+    und erstellt ein Ersatz-Bild.
+69. Ich wähle selbst ein JPG-Bild aus oder bearbeite einen Eintrag, der schon ein Bild hat. Es erscheint keine Frage nach einem KI-Bild.
+70. Die Adresse, die an pollinations.ai geht, enthält keinen Namen und keine anderen Daten der Person.

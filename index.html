@@ -6,7 +6,7 @@
   <title>Teilnehmerliste</title>
   <!-- Versionsnummer (?v=...) bei jeder Änderung an style.css oder app.js erhöhen,
        damit der Browser nicht alte Dateien aus seinem Zwischenspeicher verwendet -->
-  <link rel="stylesheet" href="style.css?v=2026-12-18-8">
+  <link rel="stylesheet" href="style.css?v=2026-12-18-9">
 </head>
 <body>
   <main class="seite">
@@ -90,6 +90,7 @@
             <button type="submit" id="btn-eintragen" class="knopf-primaer">Eintragen</button>
             <button type="button" id="btn-abbrechen" class="knopf-zweitrangig" hidden>Abbrechen</button>
           </div>
+          <p id="ki-status" class="ki-status" role="status" hidden></p>
         </fieldset>
       </form>
 
@@ -190,6 +191,32 @@
     <img id="popup-bild" alt="">
   </dialog>
 
-  <script src="app.js?v=2026-12-18-8"></script>
+  <!-- Frage beim Speichern ohne Bild: Soll ein Bild erstellt werden? -->
+  <dialog id="ki-dialog" aria-labelledby="ki-dialog-titel">
+    <div class="ki-inhalt">
+      <h2 id="ki-dialog-titel">Kein Bild ausgewählt</h2>
+      <p>Für <strong id="ki-dialog-name"></strong> wurde kein Bild ausgesucht.
+        Soll ein Bild mit künstlicher Intelligenz (KI) erstellt werden?</p>
+      <label class="feld" for="ki-stil">
+        <span>Art des Bildes</span>
+        <select id="ki-stil">
+          <option value="figur">🙂 Figur (gezeichnet)</option>
+          <option value="tier">🦊 Tier</option>
+          <option value="landschaft">🏔️ Landschaft</option>
+          <option value="abstrakt">🎨 Abstrakt</option>
+        </select>
+      </label>
+      <p class="ki-datenschutz">Das Bild erstellt der kostenlose Dienst pollinations.ai im Internet.
+        Dorthin wird nur die Art des Bildes geschickt – keine Namen und keine anderen Daten.
+        Klappt es nicht, wird stattdessen ein buntes Bild mit den Initialen erstellt.</p>
+      <div class="knoepfe">
+        <button type="button" data-wahl="ki" id="ki-erstellen" class="knopf-primaer">✨ KI-Bild erstellen</button>
+        <button type="button" data-wahl="ohne" class="knopf-zweitrangig">Ohne Bild speichern</button>
+        <button type="button" data-wahl="zurueck" class="knopf-zweitrangig">Zurück</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="app.js?v=2026-12-18-9"></script>
 </body>
 </html>
