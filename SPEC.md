@@ -67,7 +67,7 @@ Die Nutzer brauchen keine Computerkenntnisse. Die Seite muss ohne Erklärung bed
   - Einträge aus älteren `liste.txt`-Dateien ohne diese Angabe zeigen „⚠ fehlt“ (rot).
     Beim Öffnen des Ordners erscheint ein Hinweis mit ihrer Anzahl. Beim Bearbeiten muss die Angabe ergänzt werden.
 - M13: Eigene Übersichtstabelle mit der Anzahl der Teilnehmer und Nichtteilnehmer:
-  - Steht unter dem Formular, über der Teilnehmerliste, mit der Überschrift „Übersicht“.
+  - Steht rechts neben dem Formular, mit der Überschrift „Übersicht“ (siehe Abschnitt 5).
   - Zeilen: „✓ Nehmen teil“ (grün), „✗ Nehmen nicht teil“ (orange) und darunter „Gesamt“.
   - Die Zeile „⚠ Ohne Angabe“ (rot) erscheint nur, wenn es Einträge ohne Angabe zur Teilnahme gibt.
   - Die Zahlen werden nach jedem Eintragen, Bearbeiten und Löschen sofort aktualisiert.
@@ -144,7 +144,9 @@ Müller;Anna;+49 170 1234567;anna.mueller@example.de;ja;Bilder/Mueller_Anna_1766
   1. Überschrift „Teilnehmerliste“
   2. Bereich zum Öffnen des Ordners (siehe Abschnitt 6)
   3. Formular mit den Feldern und dem Knopf „Eintragen“ (beim Bearbeiten: „Speichern“ und „Abbrechen“)
-  4. Übersichtstabelle „Übersicht“ mit der Anzahl der Teilnehmer und Nichtteilnehmer (siehe M13)
+  4. Übersichtstabelle „Übersicht“ mit der Anzahl der Teilnehmer und Nichtteilnehmer (siehe M13).
+     Sie steht **rechts neben dem Formular**, oben bündig mit ihm.
+     Ist das Fenster dafür zu schmal (zum Beispiel auf dem Handy), steht sie unter dem Formular.
   5. Überschrift „Alle Einträge“ und Tabelle mit den Spalten Name, Vorname, Telefonnummer, E-Mail, Teilnahme, Bild und einer Spalte mit den Knöpfen „Bearbeiten“ und „Löschen“
 - Jedes Eingabefeld hat eine sichtbare Beschriftung. Beim Bildfeld steht „freiwillig, nur JPG, höchstens 2 MB“.
 - Beim Bearbeiten zeigt das Formular, ob schon ein Bild vorhanden ist, und bietet „Bild entfernen“ an.

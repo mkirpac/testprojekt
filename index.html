@@ -6,7 +6,7 @@
   <title>Teilnehmerliste</title>
   <!-- Versionsnummer (?v=...) bei jeder Änderung an style.css oder app.js erhöhen,
        damit der Browser nicht alte Dateien aus seinem Zwischenspeicher verwendet -->
-  <link rel="stylesheet" href="style.css?v=2026-12-18-1">
+  <link rel="stylesheet" href="style.css?v=2026-12-18-2">
 </head>
 <body>
   <h1>Teilnehmerliste</h1>
@@ -23,6 +23,9 @@
       Bitte öffne diese Seite am Computer in Google Chrome oder Microsoft Edge.
     </p>
   </section>
+
+  <!-- Oberer Bereich: links das Formular, rechts daneben die Übersicht -->
+  <div class="oben">
 
   <!-- Formular zum Eintragen und Bearbeiten -->
   <form id="formular" novalidate>
@@ -70,6 +73,7 @@
   </form>
 
   <!-- Übersicht: wie viele nehmen teil, wie viele nicht -->
+  <section class="uebersicht-bereich">
   <h2>Übersicht</h2>
   <table class="uebersicht">
     <thead>
@@ -99,6 +103,9 @@
       </tr>
     </tfoot>
   </table>
+  </section>
+
+  </div>
 
   <!-- Tabelle mit allen Teilnehmern -->
   <h2>Alle Einträge</h2>
@@ -128,6 +135,6 @@
     <img id="popup-bild" alt="">
   </dialog>
 
-  <script src="app.js?v=2026-12-18-1"></script>
+  <script src="app.js?v=2026-12-18-2"></script>
 </body>
 </html>

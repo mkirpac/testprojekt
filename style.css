@@ -215,6 +215,24 @@ h2 {
   margin: 16px 0 6px 0;
 }
 
+/* Oberer Bereich: Formular links, Übersicht rechts daneben.
+   Ist das Fenster zu schmal, rutscht die Übersicht unter das Formular (flex-wrap). */
+.oben {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.oben #formular {
+  flex: 0 1 400px;
+}
+
+/* Überschrift der Übersicht auf gleicher Höhe wie der Rahmen des Formulars */
+.uebersicht-bereich h2 {
+  margin-top: 0;
+}
+
 /* Übersichtstabelle: schmal, Zahlen rechtsbündig */
 table.uebersicht {
   width: auto;
