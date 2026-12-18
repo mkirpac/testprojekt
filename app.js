@@ -189,17 +189,34 @@ function telefonFehler(telefon) {
   return null;
 }
 
-// Vergleich für doppelte Namen: Groß/klein egal, aber "Muller" ist nicht "Müller"
-const namensVergleicher = new Intl.Collator("de", { sensitivity: "accent" });
+// Schlüssel zum Erkennen doppelter Namen:
+// Groß/klein egal, mehrere Leerzeichen zählen wie eines, aber "Muller" ist nicht "Müller".
+function namensSchluessel(t) {
+  function sauber(text) {
+    return (text || "").normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("de");
+  }
+  return sauber(t.name) + "|" + sauber(t.vorname);
+}
 
 // Sucht einen anderen Eintrag mit gleichem Namen und Vornamen.
 // ausserId: dieser Eintrag zählt nicht (beim Bearbeiten der Eintrag selbst).
 function findeDoppelten(liste, daten, ausserId) {
+  const schluessel = namensSchluessel(daten);
   return liste.find(function (t) {
-    return t.id !== ausserId &&
-           namensVergleicher.compare(t.name, daten.name) === 0 &&
-           namensVergleicher.compare(t.vorname, daten.vorname) === 0;
+    return t.id !== ausserId && namensSchluessel(t) === schluessel;
   }) || null;
+}
+
+// Findet alle Namen, die mehrfach in der Liste stehen.
+// Ergebnis: Liste von Gruppen, jede Gruppe enthält die Einträge mit gleichem Namen und Vornamen.
+function findeDoppelteGruppen(liste) {
+  const gruppen = new Map();
+  liste.forEach(function (t) {
+    const schluessel = namensSchluessel(t);
+    if (!gruppen.has(schluessel)) gruppen.set(schluessel, []);
+    gruppen.get(schluessel).push(t);
+  });
+  return Array.from(gruppen.values()).filter(function (g) { return g.length > 1; });
 }
 
 // Prüft die Eingaben (ohne Bild). Gibt eine Liste mit Fehlern zurück (leer = alles gut).
@@ -329,7 +346,7 @@ async function ordnerOeffnen() {
     teilnehmer = mitIds(ausCsv(text || ""));
     sortiere(teilnehmer);
     bearbeitenBeenden();
-    el("eingabe").disabled = false;
+    formularFreigeben();
 
     let uebernahmeText = "";
     if (uebernommen) {
@@ -445,13 +462,54 @@ function zeigeDateiStatus(text, ok) {
 
 // --- Tabelle ---
 
+// Doppelte Einträge: Solange es welche gibt, sind Eintragen und Bearbeiten gesperrt.
+// Nur "Löschen" ist möglich, bis jeder Name nur noch einmal vorkommt.
+let doppelteGruppen = [];
+
+function gibtDoppelte() {
+  return doppelteGruppen.length > 0;
+}
+
+// Schaltet das Formular ein oder aus, je nachdem, ob gerade gearbeitet werden darf
+function formularFreigeben() {
+  el("eingabe").disabled = !ordner || beschaeftigt || gibtDoppelte();
+}
+
+function zeigeDoppelteWarnung() {
+  const box = el("doppelt-warnung");
+  if (!gibtDoppelte()) {
+    box.hidden = true;
+    box.textContent = "";
+    return;
+  }
+  const namen = doppelteGruppen.map(function (g) {
+    return "„" + g[0].vorname + " " + g[0].name + "“ (" + g.length + "×)";
+  });
+  box.textContent =
+    "Doppelte Einträge gefunden: " + namen.join(", ") + ". " +
+    "Jeder Name darf nur einmal in der Liste stehen. Bitte lösche die überzähligen Einträge " +
+    "(rot markiert) mit „Löschen“. Bis dahin sind Eintragen und Bearbeiten gesperrt.";
+  box.hidden = false;
+}
+
 function zeigeTabelle() {
   const tbody = el("liste");
   tbody.textContent = "";
 
+  doppelteGruppen = findeDoppelteGruppen(teilnehmer);
+  const doppelteIds = new Set();
+  doppelteGruppen.forEach(function (g) { g.forEach(function (t) { doppelteIds.add(t.id); }); });
+  // Wird gerade ein Eintrag bearbeitet, während Doppelte auftauchen: Bearbeiten beenden
+  if (gibtDoppelte() && bearbeiteId !== null) bearbeitenBeenden();
+
   teilnehmer.forEach(function (t) {
     const tr = document.createElement("tr");
     if (t.id === bearbeiteId) tr.className = "in-bearbeitung";
+    const istDoppelt = doppelteIds.has(t.id);
+    if (istDoppelt) {
+      tr.className = "doppelt";
+      tr.title = "Doppelt eingetragen: bitte einen der Einträge löschen.";
+    }
 
     // Fehlerhafte Angaben (z. B. aus älteren Listen) rot markieren, mit dem Grund als Tooltip
     const fehlerTexte = {};
@@ -511,13 +569,17 @@ function zeigeTabelle() {
     tr.appendChild(bildZelle);
 
     const aktionen = document.createElement("td");
-    aktionen.appendChild(knopf("Bearbeiten", function () { bearbeitenStarten(t.id); }));
+    const bearbeiten = knopf("Bearbeiten", function () { bearbeitenStarten(t.id); });
+    bearbeiten.disabled = gibtDoppelte();
+    aktionen.appendChild(bearbeiten);
     aktionen.appendChild(knopf("Löschen", function () { loesche(t.id); }));
     tr.appendChild(aktionen);
 
     tbody.appendChild(tr);
   });
 
+  zeigeDoppelteWarnung();
+  formularFreigeben();
   zeigeUebersicht();
 }
 
@@ -642,26 +704,20 @@ async function formularAbschicken(ereignis) {
     return;
   }
 
-  // Doppelte Namen: Es kann zwei Personen mit gleichem Namen geben, deshalb nachfragen
+  // Doppelte Namen sind nicht erlaubt
   const doppelt = findeDoppelten(teilnehmer, daten, bearbeiteId);
   if (doppelt) {
-    const person = doppelt.vorname + " " + doppelt.name;
-    const trotzdem = confirm(
-      "„" + person + "“ ist bereits eingetragen (Telefon: " + doppelt.telefon + ").\n\n" +
-      "Ist das eine andere Person mit gleichem Namen? Dann auf „OK“ klicken.\n" +
-      "Sonst auf „Abbrechen“ klicken, dann wird nichts gespeichert.");
-    if (!trotzdem) {
-      el("name").setAttribute("aria-invalid", "true");
-      el("vorname").setAttribute("aria-invalid", "true");
-      feldHinweise.name = "Nicht gespeichert: „" + person + "“ ist bereits in der Liste.";
-      zeigeFeldHinweise();
-      fokussiere("name");
-      return;
-    }
+    el("name").setAttribute("aria-invalid", "true");
+    el("vorname").setAttribute("aria-invalid", "true");
+    feldHinweise.name = "Nicht gespeichert: „" + doppelt.vorname + " " + doppelt.name +
+      "“ ist bereits eingetragen (Telefon: " + doppelt.telefon + "). Jeder Name darf nur einmal in der Liste stehen.";
+    zeigeFeldHinweise();
+    fokussiere("name");
+    return;
   }
 
   beschaeftigt = true;
-  el("eingabe").disabled = true;
+  formularFreigeben();
   try {
     const alt = bearbeiteId !== null
       ? teilnehmer.find(function (x) { return x.id === bearbeiteId; })
@@ -695,13 +751,13 @@ async function formularAbschicken(ereignis) {
     el("hinweis").textContent = "Das Bild konnte nicht gespeichert werden: " + fehler.message;
   } finally {
     beschaeftigt = false;
-    el("eingabe").disabled = false;
-    el("name").focus();
+    formularFreigeben();
+    if (!el("eingabe").disabled) el("name").focus();
   }
 }
 
 function bearbeitenStarten(id) {
-  if (beschaeftigt) return;
+  if (beschaeftigt || gibtDoppelte()) return;
   const t = teilnehmer.find(function (x) { return x.id === id; });
   if (!t) return;
   bearbeiteId = id;
@@ -740,7 +796,9 @@ async function loesche(id) {
   if (beschaeftigt) return;
   const t = teilnehmer.find(function (x) { return x.id === id; });
   if (!t) return;
-  if (!confirm(t.vorname + " " + t.name + " wirklich löschen?")) return;
+  // Telefon und E-Mail mit nennen, damit man bei doppelten Namen weiß, welcher Eintrag gemeint ist
+  if (!confirm(t.vorname + " " + t.name + " (Telefon: " + t.telefon + ", E-Mail: " + t.email +
+    ") wirklich löschen?")) return;
   teilnehmer = teilnehmer.filter(function (x) { return x.id !== id; });
   if (bearbeiteId === id) bearbeitenBeenden();
   zeigeTabelle();

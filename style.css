@@ -126,6 +126,31 @@ thead th {
   z-index: 1;
 }
 
+/* Warnung bei doppelten Einträgen */
+.warnbox {
+  border: 2px solid #ff6b6b;
+  background: #3a0d0d;
+  color: #ffffff;
+  font-weight: bold;
+  padding: 8px 12px;
+  margin-bottom: 16px;
+  border-radius: 4px;
+}
+
+/* Doppelt eingetragene Zeilen */
+tr.doppelt td {
+  background: #3a0d0d;
+}
+
+tr.doppelt td:first-child {
+  border-left: 3px solid #ff6b6b;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 /* Zeile, die gerade bearbeitet wird */
 tr.in-bearbeitung td {
   background: #1f3a5f;

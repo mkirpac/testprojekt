@@ -84,12 +84,19 @@ Die Nutzer brauchen keine Computerkenntnisse. Die Seite muss ohne Erklärung bed
   - Das passiert, sobald man das Feld verlässt, und noch einmal beim Eintragen.
   - Bewusste Vereinfachung: Auch Namenszusätze wie „von“ oder „van“ werden großgeschrieben
     („von der leyen“ → „Von Der Leyen“).
-- M17: Prüfung auf doppelte Namen:
-  - Gibt es schon einen Eintrag mit gleichem Namen und Vornamen (Groß/klein egal, „Muller“ ist aber nicht „Müller“),
-    fragt die App nach: „Anna Müller ist bereits eingetragen. Ist das eine andere Person mit gleichem Namen?“
-  - „OK“ trägt trotzdem ein (zwei verschiedene Personen können gleich heißen).
-    „Abbrechen“ speichert nichts und zeigt einen Hinweis.
-  - Beim Bearbeiten zählt der Eintrag selbst nicht als doppelt.
+- M17: Keine doppelten Namen:
+  - Jede Kombination aus Name und Vorname darf nur **einmal** in der Liste stehen.
+    Als gleich gilt: Groß/klein egal, mehrere Leerzeichen zählen wie eines, aber „Muller“ ist nicht „Müller“.
+  - Neu eintragen oder Bearbeiten mit einem Namen, den es schon gibt, wird abgelehnt.
+    Ein Hinweis nennt den vorhandenen Eintrag (mit Telefonnummer). Beim Bearbeiten zählt der Eintrag selbst nicht als doppelt.
+  - Stehen trotzdem doppelte Einträge in der Liste (zum Beispiel aus einer älteren `liste.txt`):
+    - Die betroffenen Zeilen werden rot hinterlegt.
+    - Oben erscheint eine rote Warnung mit den doppelten Namen und ihrer Anzahl.
+    - Die App besteht darauf, dass die überzähligen Einträge gelöscht werden: Bis dahin sind
+      Eintragen und alle „Bearbeiten“-Knöpfe gesperrt. Nur „Löschen“ ist möglich.
+    - Die Sicherheitsfrage beim Löschen nennt Telefonnummer und E-Mail, damit klar ist, welcher Eintrag gemeint ist.
+    - Sobald jeder Name nur noch einmal vorkommt, verschwinden Warnung und Sperre sofort.
+  - Folge dieser Regel: Zwei verschiedene Personen mit genau gleichem Namen können sich nicht beide eintragen.
 - Für M11, M14 und M15 gilt: Der Hinweis erscheint, sobald man das Feld verlässt, und verschwindet,
   sobald die Eingabe stimmt. Einträge aus `liste.txt`, die gegen eine Regel verstoßen (zum Beispiel ältere
   Telefonnummern mit `+49`), werden in der Tabelle rot markiert; der Grund erscheint, wenn man mit der Maus darauf zeigt.
@@ -275,8 +282,11 @@ Die App gilt als fertig, wenn alle folgenden Prüfungen klappen (in Chrome oder 
 47. `0170 1234567` und `089123456` werden angenommen.
 48. Ich gebe als Name `Müller2` oder als Vorname `4nna` ein. Ein Hinweis erklärt, dass keine Ziffern erlaubt sind.
 49. Ich gebe `anna-lena` und `müller` ein und verlasse das Feld. Dort steht jetzt `Anna-Lena` bzw. `Müller`.
-50. „Anna Müller“ ist schon eingetragen. Ich trage `anna` / `müller` ein. Die App fragt nach, ob das eine andere Person ist.
-    Mit „Abbrechen“ wird nichts gespeichert, mit „OK“ steht „Müller, Anna“ zweimal in der Liste.
-51. Ich bearbeite „Anna Müller“ und ändere nur die Telefonnummer. Es kommt keine Rückfrage wegen doppelter Namen.
+50. „Anna Müller“ ist schon eingetragen. Ich trage `anna` / `müller` ein. Es wird nichts gespeichert,
+    und ein Hinweis nennt den vorhandenen Eintrag.
+51. Ich bearbeite „Anna Müller“ und ändere nur die Telefonnummer. Das Speichern klappt ohne Hinweis auf doppelte Namen.
 52. Eine `liste.txt` mit der Telefonnummer `+49 170 1234567` wird geöffnet. Die Nummer ist rot markiert,
     beim Zeigen mit der Maus erscheint der Grund, und die Meldung oben nennt die Zahl der fehlerhaften Einträge.
+53. Eine `liste.txt` enthält „Müller;Anna“ und „müller;anna“. Nach dem Öffnen sind beide Zeilen rot hinterlegt,
+    oben steht die Warnung „Anna Müller (2×)“, das Formular und alle „Bearbeiten“-Knöpfe sind gesperrt.
+54. Ich lösche einen der beiden Einträge. Warnung, rote Markierung und Sperre verschwinden sofort.
