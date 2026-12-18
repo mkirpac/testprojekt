@@ -3,23 +3,71 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hallo</title>
-  <style>
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: linear-gradient(to right, lightblue, darkblue);
-    }
-    h1 {
-      color: blue;
-    }
-    .ziffer {
-      font-size: 0.5em;
-      color: red;
-    }
-  </style>
+  <title>Teilnehmerliste</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>Hallo <span class="ziffer">1</span></h1>
+  <h1>Teilnehmerliste</h1>
+
+  <!-- Bereich für die Datei liste.csv -->
+  <section class="datei-bereich">
+    <p id="datei-status">Bitte zuerst die Datei liste.csv öffnen oder neu anlegen.</p>
+    <button type="button" id="btn-oeffnen">liste.csv öffnen</button>
+    <button type="button" id="btn-neu">Neue liste.csv anlegen</button>
+    <p id="browser-hinweis" class="fehler" hidden>
+      Dieser Browser kann die Datei liste.csv nicht direkt speichern.
+      Bitte öffne diese Seite am Computer in Google Chrome oder Microsoft Edge.
+    </p>
+  </section>
+
+  <!-- Formular zum Eintragen und Bearbeiten -->
+  <form id="formular" novalidate>
+    <fieldset id="eingabe" disabled>
+      <legend id="formular-titel">Neu eintragen</legend>
+
+      <div class="feld">
+        <label for="name">Name</label>
+        <input type="text" id="name" autocomplete="family-name">
+      </div>
+      <div class="feld">
+        <label for="vorname">Vorname</label>
+        <input type="text" id="vorname" autocomplete="given-name">
+      </div>
+      <div class="feld">
+        <label for="telefon">Telefonnummer</label>
+        <input type="tel" id="telefon" autocomplete="tel">
+      </div>
+      <div class="feld">
+        <label for="email">E-Mail</label>
+        <input type="email" id="email" autocomplete="email">
+      </div>
+
+      <div class="knoepfe">
+        <button type="submit" id="btn-eintragen">Eintragen</button>
+        <button type="button" id="btn-abbrechen" hidden>Abbrechen</button>
+      </div>
+
+      <p id="hinweis" class="fehler" role="alert"></p>
+    </fieldset>
+  </form>
+
+  <!-- Tabelle mit allen Teilnehmern -->
+  <p id="anzahl">0 Teilnehmer</p>
+  <div class="tabelle-bereich">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Vorname</th>
+          <th>Telefonnummer</th>
+          <th>E-Mail</th>
+          <th>Aktionen</th>
+        </tr>
+      </thead>
+      <tbody id="liste"></tbody>
+    </table>
+  </div>
+
+  <script src="app.js"></script>
 </body>
 </html>
