@@ -71,10 +71,31 @@ Die Nutzer brauchen keine Computerkenntnisse. Die Seite muss ohne Erklärung bed
   - Zeilen: „✓ Nehmen teil“ (grün), „✗ Nehmen nicht teil“ (orange) und darunter „Gesamt“.
   - Die Zeile „⚠ Ohne Angabe“ (rot) erscheint nur, wenn es Einträge ohne Angabe zur Teilnahme gibt.
   - Die Zahlen werden nach jedem Eintragen, Bearbeiten und Löschen sofort aktualisiert.
+- M14: Prüfung der Telefonnummer:
+  - Nur Ziffern. Buchstaben und Sonderzeichen (zum Beispiel `+`, `-`, `/`, Klammern) sind nicht erlaubt.
+    Leerzeichen zum besseren Lesen sind erlaubt (`0170 1234567`).
+  - Die Nummer beginnt mit `0`.
+  - Sie hat mindestens 9 Ziffern (Leerzeichen zählen nicht mit).
+- M15: Name und Vorname dürfen keine Ziffern enthalten.
+- M16: Name und Vorname beginnen automatisch mit einem Großbuchstaben:
+  - Jeder Namensteil wird am Anfang großgeschrieben, auch nach Bindestrich und Leerzeichen
+    („anna-lena“ → „Anna-Lena“, „anna maria“ → „Anna Maria“).
+  - Der Rest bleibt unverändert, damit Schreibweisen wie „McDonald“ erhalten bleiben.
+  - Das passiert, sobald man das Feld verlässt, und noch einmal beim Eintragen.
+  - Bewusste Vereinfachung: Auch Namenszusätze wie „von“ oder „van“ werden großgeschrieben
+    („von der leyen“ → „Von Der Leyen“).
+- M17: Prüfung auf doppelte Namen:
+  - Gibt es schon einen Eintrag mit gleichem Namen und Vornamen (Groß/klein egal, „Muller“ ist aber nicht „Müller“),
+    fragt die App nach: „Anna Müller ist bereits eingetragen. Ist das eine andere Person mit gleichem Namen?“
+  - „OK“ trägt trotzdem ein (zwei verschiedene Personen können gleich heißen).
+    „Abbrechen“ speichert nichts und zeigt einen Hinweis.
+  - Beim Bearbeiten zählt der Eintrag selbst nicht als doppelt.
+- Für M11, M14 und M15 gilt: Der Hinweis erscheint, sobald man das Feld verlässt, und verschwindet,
+  sobald die Eingabe stimmt. Einträge aus `liste.txt`, die gegen eine Regel verstoßen (zum Beispiel ältere
+  Telefonnummern mit `+49`), werden in der Tabelle rot markiert; der Grund erscheint, wenn man mit der Maus darauf zeigt.
 
 ### Soll (wichtig, aber nicht zwingend für die erste Version)
 
-- S2: Prüfen, ob die Telefonnummer nur aus Ziffern, Leerzeichen, „+“, „-“ und „/“ besteht.
 - S3: Einen Eintrag löschen können (mit Sicherheitsfrage „Wirklich löschen?“).
 
 ### Bewusst nicht (gehört nicht zu dieser App)
@@ -96,7 +117,7 @@ Jeder Eintrag besteht aus diesen Angaben:
 |---------------|-----------------------------|---------|------------------------------------|
 | Name          | Familienname (Nachname)     | ja      | Müller                             |
 | Vorname       | Vorname                     | ja      | Anna                               |
-| Telefonnummer | Telefonnummer               | ja      | +49 170 1234567                    |
+| Telefonnummer | Telefonnummer (beginnt mit 0, mind. 9 Ziffern) | ja | 0170 1234567           |
 | E-Mail        | E-Mail-Adresse              | ja      | anna.mueller@example.de            |
 | Teilnahme     | Nimmt an der Veranstaltung teil | ja  | `ja` oder `nein`                   |
 | Bild          | Pfad zur Bilddatei          | nein    | Bilder/Mueller_Anna_1766063400000.jpg |
@@ -128,7 +149,7 @@ Beispiel:
 ```
 Name;Vorname;Telefonnummer;E-Mail;Teilnahme;Bild
 Becker;Anton;0171 2223334;anton@example.de;nein;
-Müller;Anna;+49 170 1234567;anna.mueller@example.de;ja;Bilder/Mueller_Anna_1766063400000.jpg
+Müller;Anna;0170 1234567;anna.mueller@example.de;ja;Bilder/Mueller_Anna_1766063400000.jpg
 ```
 
 ### Ordner `Bilder`
@@ -247,3 +268,15 @@ Die App gilt als fertig, wenn alle folgenden Prüfungen klappen (in Chrome oder 
 41. Ich ändere beim Bearbeiten eine Zusage in eine Absage. Die Übersicht zeigt sofort 2 und 2.
 42. Ich lösche einen Eintrag. Die Zahlen in der Übersicht werden sofort kleiner.
 43. Ein Eintrag hat keine Angabe zur Teilnahme. In der Übersicht erscheint die rote Zeile „Ohne Angabe: 1“, und „Gesamt“ zählt ihn mit.
+44. Ich gebe als Telefonnummer `+49 170 1234567`, `0170-1234567` oder `0170 12345a` ein.
+    Ein Hinweis erklärt, dass nur Ziffern erlaubt sind. Es wird nichts eingetragen.
+45. Ich gebe `1701234567` ein. Ein Hinweis erklärt, dass die Nummer mit 0 beginnen muss.
+46. Ich gebe `0170 1234` ein (8 Ziffern). Ein Hinweis nennt die Mindestzahl von 9 Ziffern.
+47. `0170 1234567` und `089123456` werden angenommen.
+48. Ich gebe als Name `Müller2` oder als Vorname `4nna` ein. Ein Hinweis erklärt, dass keine Ziffern erlaubt sind.
+49. Ich gebe `anna-lena` und `müller` ein und verlasse das Feld. Dort steht jetzt `Anna-Lena` bzw. `Müller`.
+50. „Anna Müller“ ist schon eingetragen. Ich trage `anna` / `müller` ein. Die App fragt nach, ob das eine andere Person ist.
+    Mit „Abbrechen“ wird nichts gespeichert, mit „OK“ steht „Müller, Anna“ zweimal in der Liste.
+51. Ich bearbeite „Anna Müller“ und ändere nur die Telefonnummer. Es kommt keine Rückfrage wegen doppelter Namen.
+52. Eine `liste.txt` mit der Telefonnummer `+49 170 1234567` wird geöffnet. Die Nummer ist rot markiert,
+    beim Zeigen mit der Maus erscheint der Grund, und die Meldung oben nennt die Zahl der fehlerhaften Einträge.

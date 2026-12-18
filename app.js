@@ -161,16 +161,65 @@ function emailGueltig(email) {
 }
 
 const TEILNAHME_HINWEIS = "Bitte angeben, ob du an der Veranstaltung teilnimmst (Ja oder Nein).";
+const MIN_TELEFON_ZIFFERN = 9;
+
+// Macht den ersten Buchstaben jedes Namensteils groß, z. B. "anna-lena" -> "Anna-Lena".
+// Der Rest bleibt, wie er ist (damit z. B. "McDonald" erhalten bleibt).
+function grossAnfang(text) {
+  return text.replace(/(^|[\s\-])(\p{Ll})/gu, function (treffer, davor, buchstabe) {
+    return davor + buchstabe.toUpperCase();
+  });
+}
+
+// Prüft eine Telefonnummer. Gibt einen Fehlertext zurück oder null, wenn alles passt.
+//   - nur Ziffern (Leerzeichen zum besseren Lesen sind erlaubt)
+//   - beginnt mit 0
+//   - mindestens 9 Ziffern
+function telefonFehler(telefon) {
+  if (!/^[0-9 ]+$/.test(telefon)) {
+    return "Die Telefonnummer darf nur Ziffern enthalten, keine Buchstaben oder Sonderzeichen wie + - / ( ).";
+  }
+  const ziffern = telefon.replace(/ /g, "");
+  if (ziffern[0] !== "0") {
+    return "Die Telefonnummer muss mit 0 beginnen (Beispiel: 0170 1234567).";
+  }
+  if (ziffern.length < MIN_TELEFON_ZIFFERN) {
+    return "Die Telefonnummer muss mindestens " + MIN_TELEFON_ZIFFERN + " Ziffern haben (jetzt: " + ziffern.length + ").";
+  }
+  return null;
+}
+
+// Vergleich für doppelte Namen: Groß/klein egal, aber "Muller" ist nicht "Müller"
+const namensVergleicher = new Intl.Collator("de", { sensitivity: "accent" });
+
+// Sucht einen anderen Eintrag mit gleichem Namen und Vornamen.
+// ausserId: dieser Eintrag zählt nicht (beim Bearbeiten der Eintrag selbst).
+function findeDoppelten(liste, daten, ausserId) {
+  return liste.find(function (t) {
+    return t.id !== ausserId &&
+           namensVergleicher.compare(t.name, daten.name) === 0 &&
+           namensVergleicher.compare(t.vorname, daten.vorname) === 0;
+  }) || null;
+}
 
 // Prüft die Eingaben (ohne Bild). Gibt eine Liste mit Fehlern zurück (leer = alles gut).
 function pruefe(daten) {
   const fehler = [];
-  if (!daten.name) fehler.push({ feld: "name", text: "Bitte den Namen eingeben." });
-  if (!daten.vorname) fehler.push({ feld: "vorname", text: "Bitte den Vornamen eingeben." });
+  if (!daten.name) {
+    fehler.push({ feld: "name", text: "Bitte den Namen eingeben." });
+  } else if (/\p{N}/u.test(daten.name)) {
+    fehler.push({ feld: "name", text: "Der Name darf keine Ziffern enthalten." });
+  }
+  if (!daten.vorname) {
+    fehler.push({ feld: "vorname", text: "Bitte den Vornamen eingeben." });
+  } else if (/\p{N}/u.test(daten.vorname)) {
+    fehler.push({ feld: "vorname", text: "Der Vorname darf keine Ziffern enthalten." });
+  }
   if (!daten.telefon) {
     fehler.push({ feld: "telefon", text: "Bitte die Telefonnummer eingeben." });
-  } else if (!/^[0-9 +\-\/]+$/.test(daten.telefon) || !/[0-9]/.test(daten.telefon)) {
-    fehler.push({ feld: "telefon", text: "Die Telefonnummer darf nur Ziffern, Leerzeichen, +, - und / enthalten." });
+  } else {
+    const telefonText = telefonFehler(daten.telefon);
+    if (telefonText) fehler.push({ feld: "telefon", text: telefonText });
   }
   if (!daten.email) {
     fehler.push({ feld: "email", text: "Bitte die E-Mail-Adresse eingeben." });
@@ -289,22 +338,15 @@ async function ordnerOeffnen() {
       uebernahmeText = " Die Einträge wurden aus " + ALTER_DATEINAME + " in " + DATEINAME +
         " übernommen. " + ALTER_DATEINAME + " wird nicht mehr verwendet und kann gelöscht werden.";
     }
-    const falscheEmails = teilnehmer.filter(function (t) { return !emailGueltig(t.email); }).length;
-    const ohneTeilnahme = teilnehmer.filter(function (t) { return !t.teilnahme; }).length;
-    const probleme = [];
-    if (falscheEmails > 0) {
-      probleme.push(falscheEmails + " " + (falscheEmails === 1 ? "Eintrag hat" : "Einträge haben") +
-        " eine E-Mail-Adresse mit falschem Format");
-    }
-    if (ohneTeilnahme > 0) {
-      probleme.push(ohneTeilnahme + " " + (ohneTeilnahme === 1 ? "Eintrag hat" : "Einträgen fehlt") +
-        (ohneTeilnahme === 1 ? " keine Angabe zur Teilnahme" : " die Angabe zur Teilnahme"));
-    }
+    // Einträge mit fehlenden oder fehlerhaften Angaben zählen (z. B. aus älteren Listen)
+    const fehlerhaft = teilnehmer.filter(function (t) { return pruefe(t).length > 0; }).length;
     const verbunden = "Verbunden mit Ordner „" + gewaehlt.name + "“ (" + teilnehmer.length +
       (teilnehmer.length === 1 ? " Eintrag" : " Einträge") + " geladen).";
-    if (probleme.length > 0) {
-      zeigeDateiStatus(verbunden + " Achtung: " + probleme.join(", ") +
-        " (rot markiert). Bitte über „Bearbeiten“ ergänzen bzw. korrigieren." + uebernahmeText, false);
+    if (fehlerhaft > 0) {
+      zeigeDateiStatus(verbunden + " Achtung: " + fehlerhaft +
+        (fehlerhaft === 1 ? " Eintrag hat" : " Einträge haben") +
+        " fehlende oder fehlerhafte Angaben. Sie sind rot markiert; fährt man mit der Maus darüber, steht dort der Grund." +
+        " Bitte über „Bearbeiten“ korrigieren." + uebernahmeText, false);
     } else {
       zeigeDateiStatus(verbunden + " Jede Änderung wird automatisch gespeichert." + uebernahmeText, true);
     }
@@ -411,19 +453,26 @@ function zeigeTabelle() {
     const tr = document.createElement("tr");
     if (t.id === bearbeiteId) tr.className = "in-bearbeitung";
 
-    [t.name, t.vorname, t.telefon, t.email].forEach(function (wert) {
-      const td = document.createElement("td");
-      td.textContent = wert; // textContent: Eingaben werden nie als HTML ausgeführt
-      tr.appendChild(td);
+    // Fehlerhafte Angaben (z. B. aus älteren Listen) rot markieren, mit dem Grund als Tooltip
+    const fehlerTexte = {};
+    pruefe(t).forEach(function (f) {
+      if (!fehlerTexte[f.feld]) fehlerTexte[f.feld] = f.text;
     });
 
-    // E-Mail mit falschem Format rot markieren
-    if (!emailGueltig(t.email)) {
-      const emailZelle = tr.lastChild;
-      emailZelle.className = "ungueltig";
-      emailZelle.title = EMAIL_HINWEIS;
-      emailZelle.textContent = "⚠ " + t.email;
-    }
+    [["name", t.name], ["vorname", t.vorname], ["telefon", t.telefon], ["email", t.email]].forEach(function (paar) {
+      const feld = paar[0];
+      const wert = paar[1];
+      const td = document.createElement("td");
+      // textContent: Eingaben werden nie als HTML ausgeführt
+      if (fehlerTexte[feld]) {
+        td.className = "ungueltig";
+        td.title = fehlerTexte[feld];
+        td.textContent = "⚠ " + wert;
+      } else {
+        td.textContent = wert;
+      }
+      tr.appendChild(td);
+    });
 
     const teilnahmeZelle = document.createElement("td");
     if (t.teilnahme === "ja") {
@@ -496,18 +545,33 @@ function schliesseBildPopup() {
   el("bild-popup").close();
 }
 
-// --- E-Mail sofort prüfen, wenn man das Feld verlässt ---
+// --- Felder sofort prüfen, wenn man sie verlässt ---
 
-function pruefeEmailFeld() {
-  const feld = el("email");
-  const wert = feld.value.trim();
-  if (wert && !emailGueltig(wert)) {
-    feld.setAttribute("aria-invalid", "true");
-    el("hinweis").textContent = EMAIL_HINWEIS;
-  } else if (feld.getAttribute("aria-invalid") === "true") {
-    feld.removeAttribute("aria-invalid");
-    if (el("hinweis").textContent === EMAIL_HINWEIS) el("hinweis").textContent = "";
+// Aktuelle Hinweise pro Feld, z. B. { telefon: "Die Telefonnummer muss mit 0 beginnen ..." }
+let feldHinweise = {};
+
+function zeigeFeldHinweise() {
+  el("hinweis").textContent = Object.keys(feldHinweise).map(function (f) { return feldHinweise[f]; }).join(" ");
+}
+
+// Prüft ein einzelnes Feld. beimVerlassen = true: Namen bekommen dabei einen großen Anfangsbuchstaben.
+function pruefeFeldSofort(feld, beimVerlassen) {
+  const eingabe = el(feld);
+  if (beimVerlassen && (feld === "name" || feld === "vorname")) {
+    eingabe.value = grossAnfang(eingabe.value);
   }
+  // Leere Felder erst beim Eintragen bemängeln, nicht schon beim Durchklicken
+  const fehler = eingabe.value.trim()
+    ? pruefe(leseFormular()).find(function (f) { return f.feld === feld; })
+    : null;
+  if (fehler) {
+    eingabe.setAttribute("aria-invalid", "true");
+    feldHinweise[feld] = fehler.text;
+  } else {
+    eingabe.removeAttribute("aria-invalid");
+    delete feldHinweise[feld];
+  }
+  zeigeFeldHinweise();
 }
 
 function knopf(text, beiKlick) {
@@ -523,6 +587,8 @@ function knopf(text, beiKlick) {
 function leseFormular() {
   const daten = {};
   FELDER.forEach(function (f) { daten[f] = el(f).value.trim(); });
+  daten.name = grossAnfang(daten.name);
+  daten.vorname = grossAnfang(daten.vorname);
   const gewaehlt = document.querySelector('input[name="teilnahme"]:checked');
   daten.teilnahme = gewaehlt ? gewaehlt.value : "";
   return daten;
@@ -545,6 +611,7 @@ function fokussiere(feld) {
 
 function fehlerMarkierungenEntfernen() {
   FELDER.concat(["teilnahme", "bild"]).forEach(function (f) { el(f).removeAttribute("aria-invalid"); });
+  feldHinweise = {};
   el("hinweis").textContent = "";
 }
 
@@ -553,6 +620,10 @@ async function formularAbschicken(ereignis) {
   if (!ordner || beschaeftigt) return;
 
   const daten = leseFormular();
+  // Großgeschriebene Namen auch im Formular zeigen
+  el("name").value = daten.name;
+  el("vorname").value = daten.vorname;
+
   const fehler = pruefe(daten);
   const bildDatei = el("bild").files[0];
   if (bildDatei) {
@@ -562,10 +633,31 @@ async function formularAbschicken(ereignis) {
 
   fehlerMarkierungenEntfernen();
   if (fehler.length > 0) {
-    fehler.forEach(function (f) { el(f.feld).setAttribute("aria-invalid", "true"); });
-    el("hinweis").textContent = fehler.map(function (f) { return f.text; }).join(" ");
+    fehler.forEach(function (f) {
+      el(f.feld).setAttribute("aria-invalid", "true");
+      if (!feldHinweise[f.feld]) feldHinweise[f.feld] = f.text;
+    });
+    zeigeFeldHinweise();
     fokussiere(fehler[0].feld);
     return;
+  }
+
+  // Doppelte Namen: Es kann zwei Personen mit gleichem Namen geben, deshalb nachfragen
+  const doppelt = findeDoppelten(teilnehmer, daten, bearbeiteId);
+  if (doppelt) {
+    const person = doppelt.vorname + " " + doppelt.name;
+    const trotzdem = confirm(
+      "„" + person + "“ ist bereits eingetragen (Telefon: " + doppelt.telefon + ").\n\n" +
+      "Ist das eine andere Person mit gleichem Namen? Dann auf „OK“ klicken.\n" +
+      "Sonst auf „Abbrechen“ klicken, dann wird nichts gespeichert.");
+    if (!trotzdem) {
+      el("name").setAttribute("aria-invalid", "true");
+      el("vorname").setAttribute("aria-invalid", "true");
+      feldHinweise.name = "Nicht gespeichert: „" + person + "“ ist bereits in der Liste.";
+      zeigeFeldHinweise();
+      fokussiere("name");
+      return;
+    }
   }
 
   beschaeftigt = true;
@@ -672,16 +764,21 @@ function start() {
     zeigeTabelle();
   });
 
-  // E-Mail: Hinweis beim Verlassen des Feldes, und sobald die Eingabe wieder stimmt
-  el("email").addEventListener("blur", pruefeEmailFeld);
-  el("email").addEventListener("input", function () {
-    if (el("email").getAttribute("aria-invalid") === "true") pruefeEmailFeld();
+  // Name, Vorname, Telefon, E-Mail: Hinweis beim Verlassen des Feldes,
+  // und der Hinweis verschwindet, sobald die Eingabe wieder stimmt
+  FELDER.forEach(function (feld) {
+    el(feld).addEventListener("blur", function () { pruefeFeldSofort(feld, true); });
+    el(feld).addEventListener("input", function () {
+      if (el(feld).getAttribute("aria-invalid") === "true") pruefeFeldSofort(feld, false);
+    });
   });
 
-  // Teilnahme: rote Markierung weg, sobald Ja oder Nein gewählt wurde
+  // Teilnahme: rote Markierung und Hinweis weg, sobald Ja oder Nein gewählt wurde
   document.querySelectorAll('input[name="teilnahme"]').forEach(function (auswahl) {
     auswahl.addEventListener("change", function () {
       el("teilnahme").removeAttribute("aria-invalid");
+      delete feldHinweise.teilnahme;
+      zeigeFeldHinweise();
     });
   });
 
