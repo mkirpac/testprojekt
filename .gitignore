@@ -1,2 +1,3 @@
-# Teilnehmerdaten (persönliche Daten) nicht in Git speichern
+# Teilnehmerdaten und Bilder (persönliche Daten) nicht in Git speichern
 liste.csv
+Bilder/

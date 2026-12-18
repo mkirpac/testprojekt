@@ -1,11 +1,13 @@
 "use strict";
 
 // ============================================================
-// --- CSV und Sortierung (reine Hilfsfunktionen) ---
+// --- CSV, Sortierung und Prüfungen (reine Hilfsfunktionen) ---
 // ============================================================
 
-const TITELZEILE = ["Name", "Vorname", "Telefonnummer", "E-Mail"];
+const TITELZEILE = ["Name", "Vorname", "Telefonnummer", "E-Mail", "Bild"];
 const TRENNZEICHEN = ";";
+const BILDER_ORDNER = "Bilder";
+const MAX_BILD_BYTES = 2 * 1024 * 1024; // 2 MB
 
 // Vergleicht deutsch: Umlaute richtig, Groß/klein egal
 const vergleicher = new Intl.Collator("de", { sensitivity: "base" });
@@ -30,7 +32,7 @@ function csvFeld(wert) {
 function alsCsv(liste) {
   const zeilen = [TITELZEILE];
   liste.forEach(function (t) {
-    zeilen.push([t.name, t.vorname, t.telefon, t.email]);
+    zeilen.push([t.name, t.vorname, t.telefon, t.email, t.bild || ""]);
   });
   return zeilen.map(function (z) {
     return z.map(csvFeld).join(TRENNZEICHEN);
@@ -72,7 +74,8 @@ function csvZeilen(text) {
   });
 }
 
-// Macht aus dem Text von liste.csv eine Teilnehmerliste
+// Macht aus dem Text von liste.csv eine Teilnehmerliste.
+// Alte Dateien ohne Spalte "Bild" funktionieren auch.
 function ausCsv(text) {
   const zeilen = csvZeilen(text);
   // Titelzeile überspringen
@@ -84,12 +87,13 @@ function ausCsv(text) {
       name: (z[0] || "").trim(),
       vorname: (z[1] || "").trim(),
       telefon: (z[2] || "").trim(),
-      email: (z[3] || "").trim()
+      email: (z[3] || "").trim(),
+      bild: (z[4] || "").trim()
     };
   });
 }
 
-// Prüft die Eingaben. Gibt eine Liste mit Fehlern zurück (leer = alles gut).
+// Prüft die Texteingaben. Gibt eine Liste mit Fehlern zurück (leer = alles gut).
 function pruefe(daten) {
   const fehler = [];
   if (!daten.name) fehler.push({ feld: "name", text: "Bitte den Namen eingeben." });
@@ -107,18 +111,62 @@ function pruefe(daten) {
   return fehler;
 }
 
+// Prüft ein hochgeladenes Bild. Gibt einen Fehlertext zurück oder null, wenn alles passt.
+async function pruefeBild(datei) {
+  if (!/\.jpe?g$/i.test(datei.name)) {
+    return "Das Bild muss eine JPG-Datei sein (Endung .jpg oder .jpeg).";
+  }
+  if (datei.size > MAX_BILD_BYTES) {
+    // Aufrunden, damit knapp zu große Bilder nicht als "2,00 MB" erscheinen
+    const mb = (Math.ceil(datei.size / (1024 * 1024) * 100) / 100).toFixed(2).replace(".", ",");
+    return "Das Bild ist zu groß (" + mb + " MB). Erlaubt sind höchstens 2 MB.";
+  }
+  // Echte JPG-Dateien beginnen immer mit den Bytes FF D8 FF
+  const kopf = new Uint8Array(await datei.slice(0, 3).arrayBuffer());
+  if (kopf.length < 3 || kopf[0] !== 0xFF || kopf[1] !== 0xD8 || kopf[2] !== 0xFF) {
+    return "Die Datei ist kein echtes JPG-Bild.";
+  }
+  return null;
+}
+
+// Macht aus Name und Vorname einen sicheren Dateinamen, z. B. Mueller_Anna_1766063400000.jpg
+function bildDateiname(name, vorname, zeitstempel) {
+  function teil(text) {
+    const sauber = text
+      .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue")
+      .replace(/Ä/g, "Ae").replace(/Ö/g, "Oe").replace(/Ü/g, "Ue")
+      .replace(/ß/g, "ss")
+      .replace(/[^A-Za-z0-9-]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 40);
+    return sauber || "x";
+  }
+  return teil(name) + "_" + teil(vorname) + "_" + zeitstempel + ".jpg";
+}
+
+// Holt aus "Bilder/datei.jpg" den reinen Dateinamen. Gibt null zurück, wenn der Pfad nicht passt.
+function bildNameAusPfad(pfad) {
+  const praefix = BILDER_ORDNER + "/";
+  if (!pfad || pfad.indexOf(praefix) !== 0) return null;
+  const name = pfad.slice(praefix.length);
+  if (!name || /[\/\\]/.test(name) || name === "." || name === "..") return null;
+  return name;
+}
+
 // ============================================================
 // --- Oberfläche ---
 // ============================================================
 
-let teilnehmer = [];      // Alle Einträge
-let naechsteId = 1;       // Jeder Eintrag bekommt eine Nummer, damit man ihn wiederfindet
-let dateiHandle = null;   // Verbindung zur Datei liste.csv
-let bearbeiteId = null;   // Nummer des Eintrags, der gerade bearbeitet wird
+let teilnehmer = [];       // Alle Einträge
+let naechsteId = 1;        // Jeder Eintrag bekommt eine Nummer, damit man ihn wiederfindet
+let ordner = null;         // Der gewählte Ordner
+let bilderOrdner = null;   // Der Unterordner "Bilder"
+let bearbeiteId = null;    // Nummer des Eintrags, der gerade bearbeitet wird
+let beschaeftigt = false;  // true, während gespeichert wird
 let speicherKette = Promise.resolve(); // Speichervorgänge laufen nacheinander
+const bildAdressen = new Map();        // Bildpfad -> Adresse zum Anzeigen im Browser
 
 const FELDER = ["name", "vorname", "telefon", "email"];
-const CSV_TYP = [{ description: "CSV-Datei", accept: { "text/csv": [".csv"] } }];
 
 const el = function (id) { return document.getElementById(id); };
 
@@ -129,63 +177,114 @@ function mitIds(liste) {
   });
 }
 
-// --- Datei öffnen, anlegen, speichern ---
+// --- Ordner öffnen, Dateien lesen und schreiben ---
 
-async function dateiOeffnen() {
+async function ordnerOeffnen() {
+  let gewaehlt;
   try {
-    const handles = await window.showOpenFilePicker({ types: CSV_TYP, multiple: false });
-    const handle = handles[0];
-    // Gleich um Erlaubnis zum Speichern bitten
-    const erlaubnis = await handle.requestPermission({ mode: "readwrite" });
-    if (erlaubnis !== "granted") {
-      zeigeDateiStatus("Ohne Erlaubnis zum Speichern kann die App nicht arbeiten. Bitte erneut öffnen.", false);
-      return;
-    }
-    const text = await (await handle.getFile()).text();
-    teilnehmer = mitIds(ausCsv(text));
-    sortiere(teilnehmer);
-    verbinde(handle);
+    gewaehlt = await window.showDirectoryPicker({ mode: "readwrite" });
   } catch (fehler) {
     if (fehler.name === "AbortError") return; // Nutzer hat abgebrochen
-    zeigeDateiStatus("Die Datei konnte nicht geöffnet werden: " + fehler.message, false);
+    zeigeDateiStatus("Dieser Ordner kann nicht geöffnet werden. Bitte einen anderen wählen, " +
+      "zum Beispiel einen Unterordner wie den Projektordner. (" + fehler.message + ")", false);
+    return;
   }
-}
 
-async function dateiAnlegen() {
   try {
-    const handle = await window.showSaveFilePicker({ suggestedName: "liste.csv", types: CSV_TYP });
-    teilnehmer = [];
-    verbinde(handle);
-    speichere();
+    const bilder = await gewaehlt.getDirectoryHandle(BILDER_ORDNER, { create: true });
+
+    let text = "";
+    try {
+      const csvHandle = await gewaehlt.getFileHandle("liste.csv");
+      text = await (await csvHandle.getFile()).text();
+    } catch (fehler) {
+      if (fehler.name !== "NotFoundError") throw fehler;
+      // liste.csv gibt es noch nicht: wird beim ersten Eintrag angelegt
+    }
+
+    bildAdressenLeeren();
+    ordner = gewaehlt;
+    bilderOrdner = bilder;
+    teilnehmer = mitIds(ausCsv(text));
+    sortiere(teilnehmer);
+    bearbeitenBeenden();
+    el("eingabe").disabled = false;
+    zeigeDateiStatus("Verbunden mit Ordner „" + gewaehlt.name + "“ (" + teilnehmer.length +
+      " Einträge geladen). Jede Änderung wird automatisch gespeichert.", true);
+    zeigeTabelle();
+    el("name").focus();
   } catch (fehler) {
-    if (fehler.name === "AbortError") return;
-    zeigeDateiStatus("Die Datei konnte nicht angelegt werden: " + fehler.message, false);
+    zeigeDateiStatus("Der Ordner konnte nicht gelesen werden: " + fehler.message, false);
   }
 }
 
-function verbinde(handle) {
-  dateiHandle = handle;
-  bearbeitenBeenden();
-  el("eingabe").disabled = false;
-  zeigeDateiStatus("Verbunden mit " + handle.name + ". Jede Änderung wird automatisch gespeichert.", true);
-  zeigeTabelle();
-  el("name").focus();
-}
-
-// Schreibt die ganze Liste in die Datei. Mehrere Aufrufe laufen nacheinander.
+// Schreibt die ganze Liste in liste.csv. Mehrere Aufrufe laufen nacheinander.
+// Gibt true zurück, wenn das Speichern geklappt hat.
 function speichere() {
-  const handle = dateiHandle;
+  const ziel = ordner;
   const inhalt = "\uFEFF" + alsCsv(teilnehmer);
   speicherKette = speicherKette.then(async function () {
-    const schreiber = await handle.createWritable();
+    const csvHandle = await ziel.getFileHandle("liste.csv", { create: true });
+    const schreiber = await csvHandle.createWritable();
     await schreiber.write(inhalt);
     await schreiber.close();
-    zeigeDateiStatus("Gespeichert in " + handle.name + " (" + new Date().toLocaleTimeString("de-DE") + ").", true);
+    zeigeDateiStatus("Gespeichert in liste.csv (" + new Date().toLocaleTimeString("de-DE") + ").", true);
+    return true;
   }).catch(function (fehler) {
     zeigeDateiStatus(
-      "Speichern fehlgeschlagen! Ist " + handle.name + " vielleicht in Excel geöffnet? " +
+      "Speichern fehlgeschlagen! Ist liste.csv vielleicht in Excel geöffnet? " +
       "Bitte Excel schließen und die Änderung wiederholen. (" + fehler.message + ")", false);
+    return false;
   });
+  return speicherKette;
+}
+
+// Speichert ein Bild im Ordner Bilder und gibt den Pfad zurück, z. B. "Bilder/Mueller_Anna_123.jpg"
+async function schreibeBild(datei, daten) {
+  const name = bildDateiname(daten.name, daten.vorname, Date.now());
+  const handle = await bilderOrdner.getFileHandle(name, { create: true });
+  const schreiber = await handle.createWritable();
+  await schreiber.write(datei);
+  await schreiber.close();
+  return BILDER_ORDNER + "/" + name;
+}
+
+// Löscht eine Bilddatei. Fehler werden nur gemeldet, nicht weitergegeben.
+async function loescheBild(pfad) {
+  const name = bildNameAusPfad(pfad);
+  if (!name) return;
+  try {
+    await bilderOrdner.removeEntry(name);
+  } catch (fehler) {
+    if (fehler.name !== "NotFoundError") {
+      zeigeDateiStatus("Das alte Bild " + pfad + " konnte nicht gelöscht werden. (" + fehler.message + ")", false);
+    }
+  }
+  const adresse = bildAdressen.get(pfad);
+  if (adresse) {
+    URL.revokeObjectURL(adresse);
+    bildAdressen.delete(pfad);
+  }
+}
+
+// Liefert eine Adresse, unter der der Browser das Bild anzeigen kann
+async function bildAdresse(pfad) {
+  if (bildAdressen.has(pfad)) return bildAdressen.get(pfad);
+  const name = bildNameAusPfad(pfad);
+  if (!name) return null;
+  try {
+    const datei = await (await bilderOrdner.getFileHandle(name)).getFile();
+    const adresse = URL.createObjectURL(datei);
+    bildAdressen.set(pfad, adresse);
+    return adresse;
+  } catch (fehler) {
+    return null; // Bild fehlt im Ordner
+  }
+}
+
+function bildAdressenLeeren() {
+  bildAdressen.forEach(function (adresse) { URL.revokeObjectURL(adresse); });
+  bildAdressen.clear();
 }
 
 function zeigeDateiStatus(text, ok) {
@@ -209,6 +308,22 @@ function zeigeTabelle() {
       td.textContent = wert; // textContent: Eingaben werden nie als HTML ausgeführt
       tr.appendChild(td);
     });
+
+    const bildZelle = document.createElement("td");
+    bildZelle.className = "bild-zelle";
+    if (t.bild) {
+      bildAdresse(t.bild).then(function (adresse) {
+        if (adresse) {
+          const img = document.createElement("img");
+          img.src = adresse;
+          img.alt = "Bild von " + t.vorname + " " + t.name;
+          bildZelle.appendChild(img);
+        } else {
+          bildZelle.textContent = "fehlt";
+        }
+      });
+    }
+    tr.appendChild(bildZelle);
 
     const aktionen = document.createElement("td");
     aktionen.appendChild(knopf("Bearbeiten", function () { bearbeitenStarten(t.id); }));
@@ -237,14 +352,24 @@ function leseFormular() {
   return daten;
 }
 
-function formularAbschicken(ereignis) {
+function fehlerMarkierungenEntfernen() {
+  FELDER.concat(["bild"]).forEach(function (f) { el(f).removeAttribute("aria-invalid"); });
+  el("hinweis").textContent = "";
+}
+
+async function formularAbschicken(ereignis) {
   ereignis.preventDefault();
-  if (!dateiHandle) return;
+  if (!ordner || beschaeftigt) return;
 
   const daten = leseFormular();
   const fehler = pruefe(daten);
+  const bildDatei = el("bild").files[0];
+  if (bildDatei) {
+    const bildFehler = await pruefeBild(bildDatei);
+    if (bildFehler) fehler.push({ feld: "bild", text: bildFehler });
+  }
 
-  FELDER.forEach(function (f) { el(f).removeAttribute("aria-invalid"); });
+  fehlerMarkierungenEntfernen();
   if (fehler.length > 0) {
     fehler.forEach(function (f) { el(f.feld).setAttribute("aria-invalid", "true"); });
     el("hinweis").textContent = fehler.map(function (f) { return f.text; }).join(" ");
@@ -252,30 +377,63 @@ function formularAbschicken(ereignis) {
     return;
   }
 
-  if (bearbeiteId !== null) {
-    const t = teilnehmer.find(function (x) { return x.id === bearbeiteId; });
-    if (t) Object.assign(t, daten);
-  } else {
-    daten.id = naechsteId++;
-    teilnehmer.push(daten);
-  }
+  beschaeftigt = true;
+  el("eingabe").disabled = true;
+  try {
+    const alt = bearbeiteId !== null
+      ? teilnehmer.find(function (x) { return x.id === bearbeiteId; })
+      : null;
+    let bild = alt ? alt.bild : "";
+    let altesBild = "";
 
-  sortiere(teilnehmer);
-  bearbeitenBeenden();
-  zeigeTabelle();
-  speichere();
-  el("name").focus();
+    if (bildDatei) {
+      if (bild) altesBild = bild;
+      bild = await schreibeBild(bildDatei, daten);
+    } else if (alt && el("bild-entfernen").checked) {
+      altesBild = bild;
+      bild = "";
+    }
+    daten.bild = bild;
+
+    if (alt) {
+      Object.assign(alt, daten);
+    } else {
+      daten.id = naechsteId++;
+      teilnehmer.push(daten);
+    }
+
+    sortiere(teilnehmer);
+    bearbeitenBeenden();
+    zeigeTabelle();
+    const gespeichert = await speichere();
+    // Altes Bild erst löschen, wenn liste.csv sicher nicht mehr darauf zeigt
+    if (gespeichert && altesBild) await loescheBild(altesBild);
+  } catch (fehler) {
+    el("hinweis").textContent = "Das Bild konnte nicht gespeichert werden: " + fehler.message;
+  } finally {
+    beschaeftigt = false;
+    el("eingabe").disabled = false;
+    el("name").focus();
+  }
 }
 
 function bearbeitenStarten(id) {
+  if (beschaeftigt) return;
   const t = teilnehmer.find(function (x) { return x.id === id; });
   if (!t) return;
   bearbeiteId = id;
-  FELDER.forEach(function (f) {
-    el(f).value = t[f];
-    el(f).removeAttribute("aria-invalid");
-  });
-  el("hinweis").textContent = "";
+  FELDER.forEach(function (f) { el(f).value = t[f]; });
+  el("bild").value = "";
+  fehlerMarkierungenEntfernen();
+
+  el("bild-entfernen").checked = false;
+  if (t.bild) {
+    el("bild-aktuell-text").textContent = "Aktuelles Bild: " + t.bild + ". Ein neues Bild ersetzt es.";
+    el("bild-aktuell").hidden = false;
+  } else {
+    el("bild-aktuell").hidden = true;
+  }
+
   el("formular-titel").textContent = "Eintrag bearbeiten";
   el("btn-eintragen").textContent = "Speichern";
   el("btn-abbrechen").hidden = false;
@@ -287,35 +445,35 @@ function bearbeitenStarten(id) {
 function bearbeitenBeenden() {
   bearbeiteId = null;
   el("formular").reset();
-  FELDER.forEach(function (f) { el(f).removeAttribute("aria-invalid"); });
-  el("hinweis").textContent = "";
+  fehlerMarkierungenEntfernen();
+  el("bild-aktuell").hidden = true;
   el("formular-titel").textContent = "Neu eintragen";
   el("btn-eintragen").textContent = "Eintragen";
   el("btn-abbrechen").hidden = true;
 }
 
-function loesche(id) {
+async function loesche(id) {
+  if (beschaeftigt) return;
   const t = teilnehmer.find(function (x) { return x.id === id; });
   if (!t) return;
   if (!confirm(t.vorname + " " + t.name + " wirklich löschen?")) return;
   teilnehmer = teilnehmer.filter(function (x) { return x.id !== id; });
   if (bearbeiteId === id) bearbeitenBeenden();
   zeigeTabelle();
-  speichere();
+  const gespeichert = await speichere();
+  if (gespeichert && t.bild) await loescheBild(t.bild);
 }
 
 // --- Start ---
 
 function start() {
-  if (!("showOpenFilePicker" in window) || !("showSaveFilePicker" in window)) {
+  if (!("showDirectoryPicker" in window)) {
     el("browser-hinweis").hidden = false;
     el("btn-oeffnen").disabled = true;
-    el("btn-neu").disabled = true;
     el("datei-status").textContent = "";
     return;
   }
-  el("btn-oeffnen").addEventListener("click", dateiOeffnen);
-  el("btn-neu").addEventListener("click", dateiAnlegen);
+  el("btn-oeffnen").addEventListener("click", ordnerOeffnen);
   el("formular").addEventListener("submit", formularAbschicken);
   el("btn-abbrechen").addEventListener("click", function () {
     bearbeitenBeenden();

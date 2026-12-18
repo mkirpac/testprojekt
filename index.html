@@ -9,13 +9,15 @@
 <body>
   <h1>Teilnehmerliste</h1>
 
-  <!-- Bereich für die Datei liste.csv -->
+  <!-- Bereich für den Ordner mit liste.csv und Bilder -->
   <section class="datei-bereich">
-    <p id="datei-status">Bitte zuerst die Datei liste.csv öffnen oder neu anlegen.</p>
-    <button type="button" id="btn-oeffnen">liste.csv öffnen</button>
-    <button type="button" id="btn-neu">Neue liste.csv anlegen</button>
+    <p id="datei-status">
+      Bitte zuerst den Ordner öffnen, in dem liste.csv und der Ordner Bilder liegen
+      (oder angelegt werden sollen), zum Beispiel den Projektordner.
+    </p>
+    <button type="button" id="btn-oeffnen">Ordner öffnen</button>
     <p id="browser-hinweis" class="fehler" hidden>
-      Dieser Browser kann die Datei liste.csv nicht direkt speichern.
+      Dieser Browser kann liste.csv und die Bilder nicht direkt speichern.
       Bitte öffne diese Seite am Computer in Google Chrome oder Microsoft Edge.
     </p>
   </section>
@@ -41,6 +43,14 @@
         <label for="email">E-Mail</label>
         <input type="email" id="email" autocomplete="email">
       </div>
+      <div class="feld">
+        <label for="bild">Bild (freiwillig, nur JPG, höchstens 2 MB)</label>
+        <input type="file" id="bild" accept=".jpg,.jpeg,image/jpeg">
+        <div id="bild-aktuell" hidden>
+          <span id="bild-aktuell-text"></span>
+          <label class="inline"><input type="checkbox" id="bild-entfernen"> Bild entfernen</label>
+        </div>
+      </div>
 
       <div class="knoepfe">
         <button type="submit" id="btn-eintragen">Eintragen</button>
@@ -61,6 +71,7 @@
           <th>Vorname</th>
           <th>Telefonnummer</th>
           <th>E-Mail</th>
+          <th>Bild</th>
           <th>Aktionen</th>
         </tr>
       </thead>
