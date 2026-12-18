@@ -67,8 +67,39 @@
     </fieldset>
   </form>
 
+  <!-- Übersicht: wie viele nehmen teil, wie viele nicht -->
+  <h2>Übersicht</h2>
+  <table class="uebersicht">
+    <thead>
+      <tr>
+        <th>Teilnahme</th>
+        <th>Anzahl</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="teilnahme-ja">
+        <td>✓ Nehmen teil</td>
+        <td id="anzahl-ja">0</td>
+      </tr>
+      <tr class="teilnahme-nein">
+        <td>✗ Nehmen nicht teil</td>
+        <td id="anzahl-nein">0</td>
+      </tr>
+      <tr id="zeile-offen" class="ungueltig" hidden>
+        <td>⚠ Ohne Angabe</td>
+        <td id="anzahl-offen">0</td>
+      </tr>
+    </tbody>
+    <tfoot>
+      <tr>
+        <th>Gesamt</th>
+        <th id="anzahl-gesamt">0</th>
+      </tr>
+    </tfoot>
+  </table>
+
   <!-- Tabelle mit allen Teilnehmern -->
-  <p id="anzahl">0 Teilnehmer</p>
+  <h2>Alle Einträge</h2>
   <div class="tabelle-bereich">
     <table>
       <thead>

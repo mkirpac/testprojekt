@@ -66,12 +66,16 @@ Die Nutzer brauchen keine Computerkenntnisse. Die Seite muss ohne Erklärung bed
   - Die Tabelle zeigt in der Spalte „Teilnahme“ „✓ Ja“ (grün) oder „✗ Nein“ (orange).
   - Einträge aus älteren `liste.txt`-Dateien ohne diese Angabe zeigen „⚠ fehlt“ (rot).
     Beim Öffnen des Ordners erscheint ein Hinweis mit ihrer Anzahl. Beim Bearbeiten muss die Angabe ergänzt werden.
+- M13: Eigene Übersichtstabelle mit der Anzahl der Teilnehmer und Nichtteilnehmer:
+  - Steht unter dem Formular, über der Teilnehmerliste, mit der Überschrift „Übersicht“.
+  - Zeilen: „✓ Nehmen teil“ (grün), „✗ Nehmen nicht teil“ (orange) und darunter „Gesamt“.
+  - Die Zeile „⚠ Ohne Angabe“ (rot) erscheint nur, wenn es Einträge ohne Angabe zur Teilnahme gibt.
+  - Die Zahlen werden nach jedem Eintragen, Bearbeiten und Löschen sofort aktualisiert.
 
 ### Soll (wichtig, aber nicht zwingend für die erste Version)
 
 - S2: Prüfen, ob die Telefonnummer nur aus Ziffern, Leerzeichen, „+“, „-“ und „/“ besteht.
 - S3: Einen Eintrag löschen können (mit Sicherheitsfrage „Wirklich löschen?“).
-- S4: Anzeige der Anzahl der Teilnehmer, zum Beispiel „12 Teilnehmer: 9 nehmen teil, 3 nehmen nicht teil“.
 
 ### Bewusst nicht (gehört nicht zu dieser App)
 
@@ -140,7 +144,8 @@ Müller;Anna;+49 170 1234567;anna.mueller@example.de;ja;Bilder/Mueller_Anna_1766
   1. Überschrift „Teilnehmerliste“
   2. Bereich zum Öffnen des Ordners (siehe Abschnitt 6)
   3. Formular mit den Feldern und dem Knopf „Eintragen“ (beim Bearbeiten: „Speichern“ und „Abbrechen“)
-  4. Tabelle mit den Spalten Name, Vorname, Telefonnummer, E-Mail, Teilnahme, Bild und einer Spalte mit den Knöpfen „Bearbeiten“ und „Löschen“
+  4. Übersichtstabelle „Übersicht“ mit der Anzahl der Teilnehmer und Nichtteilnehmer (siehe M13)
+  5. Überschrift „Alle Einträge“ und Tabelle mit den Spalten Name, Vorname, Telefonnummer, E-Mail, Teilnahme, Bild und einer Spalte mit den Knöpfen „Bearbeiten“ und „Löschen“
 - Jedes Eingabefeld hat eine sichtbare Beschriftung. Beim Bildfeld steht „freiwillig, nur JPG, höchstens 2 MB“.
 - Beim Bearbeiten zeigt das Formular, ob schon ein Bild vorhanden ist, und bietet „Bild entfernen“ an.
 - Die Zeile, die gerade bearbeitet wird, ist in der Tabelle hervorgehoben.
@@ -158,6 +163,9 @@ Müller;Anna;+49 170 1234567;anna.mueller@example.de;ja;Bilder/Mueller_Anna_1766
 - Nur HTML, CSS und JavaScript, keine externen Bibliotheken (siehe CLAUDE.md).
 - Keine Passwörter oder Schlüssel in den Dateien (siehe CLAUDE.md).
 - Die App läuft durch Öffnen der Datei `index.html` im Browser, ohne Installation.
+- Die App ist zusätzlich online unter https://mkirpac.github.io/testprojekt/ erreichbar (GitHub Pages).
+  Auch dort werden `liste.txt` und `Bilder` nur im gewählten Ordner **auf dem eigenen Gerät** gespeichert,
+  nie auf GitHub. So bleiben die persönlichen Daten der Teilnehmer privat.
 
 ### Wie die App mit dem Ordner arbeitet
 
@@ -232,3 +240,8 @@ Die App gilt als fertig, wenn alle folgenden Prüfungen klappen (in Chrome oder 
 38. Ein Ordner enthält nur eine alte `liste.csv`. Nach dem Öffnen gibt es dort eine `liste.txt` mit allen Einträgen,
     ein Hinweis meldet die Übernahme, und `liste.csv` ist unverändert.
 39. Ein Ordner enthält `liste.txt` und `liste.csv`. Die App lädt nur `liste.txt`.
+40. Bei 3 Zusagen und 1 Absage zeigt die Übersicht „Nehmen teil: 3“, „Nehmen nicht teil: 1“, „Gesamt: 4“.
+    Die Zeile „Ohne Angabe“ ist nicht zu sehen.
+41. Ich ändere beim Bearbeiten eine Zusage in eine Absage. Die Übersicht zeigt sofort 2 und 2.
+42. Ich lösche einen Eintrag. Die Zahlen in der Übersicht werden sofort kleiner.
+43. Ein Eintrag hat keine Angabe zur Teilnahme. In der Übersicht erscheint die rote Zeile „Ohne Angabe: 1“, und „Gesamt“ zählt ihn mit.

@@ -97,6 +97,17 @@ function teilnahmeWert(text) {
   return wert === "ja" || wert === "nein" ? wert : "";
 }
 
+// Zählt, wie viele teilnehmen, nicht teilnehmen oder noch keine Angabe haben
+function zaehleTeilnahme(liste) {
+  const z = { ja: 0, nein: 0, offen: 0, gesamt: liste.length };
+  liste.forEach(function (t) {
+    if (t.teilnahme === "ja") z.ja++;
+    else if (t.teilnahme === "nein") z.nein++;
+    else z.offen++;
+  });
+  return z;
+}
+
 // Macht aus dem Text von liste.txt eine Teilnehmerliste.
 // Die Spalten werden an der Titelzeile erkannt. Deshalb funktionieren auch
 // alte Dateien ohne die Spalten "Teilnahme" oder "Bild".
@@ -458,11 +469,17 @@ function zeigeTabelle() {
     tbody.appendChild(tr);
   });
 
-  const ja = teilnehmer.filter(function (t) { return t.teilnahme === "ja"; }).length;
-  const nein = teilnehmer.filter(function (t) { return t.teilnahme === "nein"; }).length;
-  const offen = teilnehmer.length - ja - nein;
-  el("anzahl").textContent = teilnehmer.length + " Teilnehmer: " + ja + " nehmen teil, " +
-    nein + " nehmen nicht teil" + (offen > 0 ? ", " + offen + " ohne Angabe" : "");
+  zeigeUebersicht();
+}
+
+// Füllt die Übersichtstabelle: wie viele nehmen teil, wie viele nicht
+function zeigeUebersicht() {
+  const z = zaehleTeilnahme(teilnehmer);
+  el("anzahl-ja").textContent = z.ja;
+  el("anzahl-nein").textContent = z.nein;
+  el("anzahl-offen").textContent = z.offen;
+  el("zeile-offen").hidden = z.offen === 0; // Zeile "Ohne Angabe" nur zeigen, wenn es solche Einträge gibt
+  el("anzahl-gesamt").textContent = z.gesamt;
 }
 
 // --- Popup-Fenster für die große Bildansicht ---
