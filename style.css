@@ -153,10 +153,59 @@ td.bild-zelle {
   vertical-align: middle;
 }
 
-td.bild-zelle img {
+/* Das Vorschaubild ist ein Knopf, damit man es anklicken
+   (oder mit der Tastatur auswählen) kann */
+button.bild-knopf {
+  display: block;
+  padding: 0;
+  border: 1px solid #555555;
+  background: #000000;
+  cursor: zoom-in;
+}
+
+/* "contain": Das ganze Bild ist zu sehen, nichts wird verzerrt oder abgeschnitten */
+button.bild-knopf img {
   display: block;
   width: 40px;
   height: 40px;
-  object-fit: cover;
-  border-radius: 3px;
+  object-fit: contain;
+}
+
+/* E-Mail-Adresse mit falschem Format */
+td.ungueltig {
+  color: #ff6b6b;
+}
+
+/* Popup-Fenster für die große Bildansicht */
+dialog#bild-popup {
+  padding: 8px;
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid #888888;
+  border-radius: 4px;
+}
+
+dialog#bild-popup::backdrop {
+  background: rgba(0, 0, 0, 0.8);
+}
+
+.popup-kopf {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+/* Großes Bild:
+   - höchstens 1200 px breit und hoch (und nie größer als der Bildschirm)
+   - width/height "auto": Seitenverhältnis bleibt immer erhalten
+   - kleinere Bilder werden nicht vergrößert, sie erscheinen in Originalgröße */
+#popup-bild {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(1200px, 90vw);
+  max-height: min(1200px, calc(90vh - 60px));
+  margin: 0 auto;
 }

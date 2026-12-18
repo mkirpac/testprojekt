@@ -45,10 +45,22 @@ Die Nutzer brauchen keine Computerkenntnisse. Die Seite muss ohne Erklärung bed
   - Die Tabelle zeigt in der Spalte „Bild“ ein kleines Vorschaubild.
   - Beim Bearbeiten kann ein neues Bild hochgeladen werden (ersetzt das alte) oder das Bild entfernt werden.
   - Wird ein Bild ersetzt, entfernt oder der Eintrag gelöscht, wird die alte Bilddatei aus `Bilder` gelöscht.
+- M10: Große Bildansicht im Popup-Fenster:
+  - Ein Klick auf das Vorschaubild öffnet ein Popup-Fenster mit dem Bild.
+  - Das Popup hat einen Knopf „Schließen“. Es schließt sich auch mit der Esc-Taste oder mit einem Klick neben das Fenster.
+  - Das Bild wird höchstens 1200 Pixel breit und 1200 Pixel hoch angezeigt.
+    Ist der Bildschirm kleiner, passt sich das Bild dem Bildschirm an, damit der Knopf „Schließen“ immer sichtbar bleibt.
+  - Kleinere Bilder werden in Originalgröße angezeigt, also nicht vergrößert.
+  - Das Seitenverhältnis bleibt immer erhalten. Kein Bild wird verzerrt, auch nicht das Vorschaubild.
+- M11: Prüfung der E-Mail-Adresse:
+  - Genau ein „@“. Davor Buchstaben, Ziffern und `. _ % + -`, kein Punkt am Anfang oder Ende, keine zwei Punkte hintereinander.
+  - Danach eine Domain mit mindestens einem Punkt und einer Endung aus mindestens 2 Buchstaben (zum Beispiel `.de`).
+  - Ist das Format falsch, erscheint ein Hinweis, sobald man das Feld verlässt, und der Eintrag wird nicht gespeichert.
+  - Einträge aus `liste.csv` mit falschem E-Mail-Format werden in der Tabelle rot markiert,
+    und beim Öffnen des Ordners erscheint ein Hinweis mit ihrer Anzahl.
 
 ### Soll (wichtig, aber nicht zwingend für die erste Version)
 
-- S1: Prüfen, ob die E-Mail-Adresse richtig aussieht (enthält zum Beispiel ein „@“).
 - S2: Prüfen, ob die Telefonnummer nur aus Ziffern, Leerzeichen, „+“, „-“ und „/“ besteht.
 - S3: Einen Eintrag löschen können (mit Sicherheitsfrage „Wirklich löschen?“).
 - S4: Anzeige der Anzahl der Teilnehmer, zum Beispiel „12 Teilnehmer“.
@@ -188,3 +200,10 @@ Die App gilt als fertig, wenn alle folgenden Prüfungen klappen (in Chrome oder 
 23. Ich öffne die App in Firefox. Ein verständlicher Hinweis erklärt, dass Chrome oder Edge nötig ist.
 24. Der Hintergrund ist schwarz, die Schrift ist weiß, Arial, 11 px.
 25. Die Seite lädt keine Dateien aus dem Internet (keine externen Bibliotheken).
+26. Ich klicke auf ein Vorschaubild. Ein Popup mit dem großen Bild öffnet sich. Mit „Schließen“ verschwindet es wieder.
+27. Ich öffne ein Bild mit 3000 × 1500 Pixeln. Es wird 1200 × 600 Pixel groß angezeigt (gleiches Seitenverhältnis).
+28. Ich öffne ein Bild mit 300 × 200 Pixeln. Es wird in Originalgröße 300 × 200 Pixel angezeigt.
+29. Hochformat- und Querformat-Bilder sehen im Vorschaubild und im Popup nicht gestaucht oder gestreckt aus.
+30. Ich gebe „anna@example“ ein und verlasse das Feld. Ein Hinweis zum E-Mail-Format erscheint, das Feld ist rot umrandet.
+31. Ich korrigiere die Adresse zu „anna@example.de“. Der Hinweis verschwindet.
+32. Eine `liste.csv` mit der E-Mail „anna@@example.de“ wird geöffnet. Die Adresse ist in der Tabelle rot markiert.

@@ -93,6 +93,32 @@ function ausCsv(text) {
   });
 }
 
+// Prüft, ob eine E-Mail-Adresse ein gültiges Format hat, z. B. anna.mueller@example.de
+//   - genau ein @
+//   - vor dem @: Buchstaben, Ziffern und . _ % + - (kein Punkt am Anfang/Ende, keine zwei Punkte hintereinander)
+//   - nach dem @: Domain mit mindestens einem Punkt, Endung aus mindestens 2 Buchstaben (z. B. .de, .com)
+const EMAIL_HINWEIS = "Die E-Mail-Adresse hat kein gültiges Format (Beispiel: anna.mueller@example.de).";
+
+function emailGueltig(email) {
+  const teile = email.split("@");
+  if (teile.length !== 2) return false;
+  const lokal = teile[0];
+  const domain = teile[1];
+
+  if (lokal.length < 1 || lokal.length > 64) return false;
+  if (!/^[\p{L}\p{N}._%+\-]+$/u.test(lokal)) return false;
+  if (lokal[0] === "." || lokal[lokal.length - 1] === "." || lokal.indexOf("..") !== -1) return false;
+
+  if (domain.length > 253) return false;
+  const abschnitte = domain.split(".");
+  if (abschnitte.length < 2) return false;
+  const gueltigeAbschnitte = abschnitte.every(function (a) {
+    return /^[\p{L}\p{N}]([\p{L}\p{N}\-]{0,61}[\p{L}\p{N}])?$/u.test(a);
+  });
+  if (!gueltigeAbschnitte) return false;
+  return /^\p{L}{2,}$/u.test(abschnitte[abschnitte.length - 1]);
+}
+
 // Prüft die Texteingaben. Gibt eine Liste mit Fehlern zurück (leer = alles gut).
 function pruefe(daten) {
   const fehler = [];
@@ -105,8 +131,8 @@ function pruefe(daten) {
   }
   if (!daten.email) {
     fehler.push({ feld: "email", text: "Bitte die E-Mail-Adresse eingeben." });
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(daten.email)) {
-    fehler.push({ feld: "email", text: "Die E-Mail-Adresse sieht nicht richtig aus (Beispiel: anna@example.de)." });
+  } else if (!emailGueltig(daten.email)) {
+    fehler.push({ feld: "email", text: EMAIL_HINWEIS });
   }
   return fehler;
 }
@@ -209,8 +235,16 @@ async function ordnerOeffnen() {
     sortiere(teilnehmer);
     bearbeitenBeenden();
     el("eingabe").disabled = false;
-    zeigeDateiStatus("Verbunden mit Ordner „" + gewaehlt.name + "“ (" + teilnehmer.length +
-      " Einträge geladen). Jede Änderung wird automatisch gespeichert.", true);
+    const falscheEmails = teilnehmer.filter(function (t) { return !emailGueltig(t.email); }).length;
+    if (falscheEmails > 0) {
+      zeigeDateiStatus("Verbunden mit Ordner „" + gewaehlt.name + "“ (" + teilnehmer.length +
+        " Einträge geladen). Achtung: " + falscheEmails + " " +
+        (falscheEmails === 1 ? "Eintrag hat" : "Einträge haben") +
+        " eine E-Mail-Adresse mit falschem Format (rot markiert). Bitte über „Bearbeiten“ korrigieren.", false);
+    } else {
+      zeigeDateiStatus("Verbunden mit Ordner „" + gewaehlt.name + "“ (" + teilnehmer.length +
+        " Einträge geladen). Jede Änderung wird automatisch gespeichert.", true);
+    }
     zeigeTabelle();
     el("name").focus();
   } catch (fehler) {
@@ -309,15 +343,29 @@ function zeigeTabelle() {
       tr.appendChild(td);
     });
 
+    // E-Mail mit falschem Format rot markieren
+    if (!emailGueltig(t.email)) {
+      const emailZelle = tr.lastChild;
+      emailZelle.className = "ungueltig";
+      emailZelle.title = EMAIL_HINWEIS;
+      emailZelle.textContent = "⚠ " + t.email;
+    }
+
     const bildZelle = document.createElement("td");
     bildZelle.className = "bild-zelle";
     if (t.bild) {
       bildAdresse(t.bild).then(function (adresse) {
         if (adresse) {
+          const titel = "Bild von " + t.vorname + " " + t.name;
           const img = document.createElement("img");
           img.src = adresse;
-          img.alt = "Bild von " + t.vorname + " " + t.name;
-          bildZelle.appendChild(img);
+          img.alt = titel;
+          const vergroessern = knopf("", function () { zeigeBildPopup(adresse, titel); });
+          vergroessern.className = "bild-knopf";
+          vergroessern.title = "Bild vergrößern";
+          vergroessern.setAttribute("aria-label", titel + " vergrößern");
+          vergroessern.appendChild(img);
+          bildZelle.appendChild(vergroessern);
         } else {
           bildZelle.textContent = "fehlt";
         }
@@ -334,6 +382,34 @@ function zeigeTabelle() {
   });
 
   el("anzahl").textContent = teilnehmer.length + " Teilnehmer";
+}
+
+// --- Popup-Fenster für die große Bildansicht ---
+
+function zeigeBildPopup(adresse, titel) {
+  el("popup-titel").textContent = titel;
+  el("popup-bild").src = adresse;
+  el("popup-bild").alt = titel;
+  el("bild-popup").showModal();
+  el("btn-popup-schliessen").focus();
+}
+
+function schliesseBildPopup() {
+  el("bild-popup").close();
+}
+
+// --- E-Mail sofort prüfen, wenn man das Feld verlässt ---
+
+function pruefeEmailFeld() {
+  const feld = el("email");
+  const wert = feld.value.trim();
+  if (wert && !emailGueltig(wert)) {
+    feld.setAttribute("aria-invalid", "true");
+    el("hinweis").textContent = EMAIL_HINWEIS;
+  } else if (feld.getAttribute("aria-invalid") === "true") {
+    feld.removeAttribute("aria-invalid");
+    if (el("hinweis").textContent === EMAIL_HINWEIS) el("hinweis").textContent = "";
+  }
 }
 
 function knopf(text, beiKlick) {
@@ -478,6 +554,22 @@ function start() {
   el("btn-abbrechen").addEventListener("click", function () {
     bearbeitenBeenden();
     zeigeTabelle();
+  });
+
+  // E-Mail: Hinweis beim Verlassen des Feldes, und sobald die Eingabe wieder stimmt
+  el("email").addEventListener("blur", pruefeEmailFeld);
+  el("email").addEventListener("input", function () {
+    if (el("email").getAttribute("aria-invalid") === "true") pruefeEmailFeld();
+  });
+
+  // Popup schließen: mit dem Knopf, mit Klick neben das Bild oder mit der Esc-Taste (macht der Browser selbst)
+  el("btn-popup-schliessen").addEventListener("click", schliesseBildPopup);
+  el("bild-popup").addEventListener("click", function (ereignis) {
+    if (ereignis.target !== el("bild-popup")) return;
+    const r = el("bild-popup").getBoundingClientRect();
+    const ausserhalb = ereignis.clientX < r.left || ereignis.clientX > r.right ||
+                       ereignis.clientY < r.top || ereignis.clientY > r.bottom;
+    if (ausserhalb) schliesseBildPopup();
   });
 }
 
