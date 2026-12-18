@@ -649,6 +649,116 @@ dialog#bild-popup::backdrop {
   border-radius: var(--radius-klein);
 }
 
+/* --- Liste drucken oder versenden --- */
+.ausgabe-zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.ausgabe-zeile .feld {
+  margin-bottom: 0;
+  min-width: 260px;
+}
+
+select {
+  height: 44px;
+  padding: 0 12px;
+  background: var(--feld);
+  border: 1px solid var(--feld-rand);
+  border-radius: var(--radius-klein);
+  cursor: pointer;
+}
+
+#ausgabe-hinweis {
+  margin: 14px 0 0 0;
+  padding: 10px 14px;
+  background: #16181c;
+  border-left: 4px solid var(--akzent-hell);
+  border-radius: var(--radius-klein);
+}
+
+#ausgabe-hinweis.fehler {
+  border-left-color: var(--rot);
+  background: #1c1010;
+}
+
+#ausgabe-hinweis:empty {
+  display: none;
+}
+
+/* Die Druckansicht ist auf dem Bildschirm unsichtbar */
+@media screen {
+  #druckbereich {
+    display: none;
+  }
+}
+
+/* --- Druck und PDF: weißes Papier, schwarze Schrift, nur die Liste --- */
+@media print {
+  @page {
+    margin: 15mm;
+  }
+
+  body {
+    background: #ffffff;
+    color: #000000;
+    font-size: 10.5pt;
+  }
+
+  /* Alles außer der Druckansicht ausblenden */
+  body > *:not(#druckbereich) {
+    display: none !important;
+  }
+
+  #druckbereich h1 {
+    font-size: 18pt;
+    margin: 0 0 4px 0;
+  }
+
+  #druckbereich .druck-info {
+    margin: 0 0 2px 0;
+    color: #333333;
+  }
+
+  #druckbereich table {
+    width: 100%;
+    margin-top: 12px;
+    border-collapse: collapse;
+  }
+
+  /* Titelzeile wird auf jeder Seite wiederholt */
+  #druckbereich thead {
+    display: table-header-group;
+  }
+
+  #druckbereich th,
+  #druckbereich td {
+    border: 1px solid #999999;
+    padding: 5px 7px;
+    color: #000000;
+    background: none;
+    font-weight: normal;
+    text-align: left;
+    white-space: normal;
+  }
+
+  #druckbereich th {
+    background: #eeeeee;
+    font-weight: bold;
+  }
+
+  #druckbereich tr {
+    break-inside: avoid;
+  }
+
+  #druckbereich td.nr {
+    text-align: right;
+    width: 1%;
+  }
+}
+
 /* --- Kleinere Bildschirme --- */
 @media (max-width: 860px) {
   .oben {

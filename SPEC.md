@@ -100,6 +100,26 @@ Die Nutzer brauchen keine Computerkenntnisse. Die Seite muss ohne Erklärung bed
 - Für M11, M14 und M15 gilt: Der Hinweis erscheint, sobald man das Feld verlässt, und verschwindet,
   sobald die Eingabe stimmt. Einträge aus `liste.txt`, die gegen eine Regel verstoßen (zum Beispiel ältere
   Telefonnummern mit `+49`), werden in der Tabelle rot markiert; der Grund erscheint, wenn man mit der Maus darauf zeigt.
+- M18: Liste drucken, als PDF speichern oder per E-Mail senden:
+  - Eigener Bereich „Liste drucken oder versenden“ unter der Teilnehmerliste.
+  - Auswahl „Welche Einträge?“: Alle Einträge, nur Zusagen oder nur Absagen.
+  - Die ausgegebene Liste enthält: Titel, Stand (Datum und Uhrzeit), Auswahl mit Anzahl, Zusammenfassung
+    (nehmen teil / nicht teil / ohne Angabe / gesamt) und eine Tabelle mit Nr., Name, Vorname, Telefonnummer,
+    E-Mail und Teilnahme, sortiert wie die Liste. Bilder und Knöpfe erscheinen nicht.
+  - **Drucken:** öffnet das Druckfenster des Browsers mit einer eigenen Druckansicht
+    (weißes Papier, schwarze Schrift, Rahmenlinien, Titelzeile auf jeder Seite wiederholt).
+  - **Als PDF speichern:** öffnet ebenfalls das Druckfenster; ein Hinweis erklärt, dass man dort
+    „Als PDF speichern“ bzw. „Microsoft Print to PDF“ wählt. Vorgeschlagener Dateiname: `Teilnehmerliste_JJJJ-MM-TT`.
+    (Ein PDF direkt zu erzeugen ginge nur mit einer externen Bibliothek, die laut CLAUDE.md nicht erlaubt ist.)
+  - **Per E-Mail senden:** öffnet das Standard-E-Mail-Programm des Geräts (zum Beispiel Outlook) über einen
+    `mailto:`-Link, mit Betreff „Teilnehmerliste – Stand TT.MM.JJJJ“ und der Liste als Text. Die Empfänger trägt man selbst ein.
+    - Ist die Liste zu lang für einen `mailto:`-Link (mehr als 1800 Zeichen, das sind etwa 13 Einträge),
+      wird sie in die Zwischenablage kopiert; in der E-Mail steht ein Hinweis, sie mit Strg + V einzufügen.
+    - Anhänge (zum Beispiel die PDF-Datei) kann ein Browser auf diesem Weg nicht mitschicken.
+      Dafür speichert man die Liste als PDF und hängt sie im E-Mail-Programm selbst an.
+  - Die Knöpfe sind gesperrt, solange es keine Einträge gibt. Ist die gewählte Auswahl leer, erscheint ein Hinweis.
+  - Hinweis zum Datenschutz: Die Liste enthält Telefonnummern und E-Mail-Adressen. Sie sollte nur an Personen
+    gesendet werden, die diese Daten haben dürfen.
 
 ### Soll (wichtig, aber nicht zwingend für die erste Version)
 
@@ -109,7 +129,9 @@ Die Nutzer brauchen keine Computerkenntnisse. Die Seite muss ohne Erklärung bed
 
 - Keine Anmeldung mit Benutzername und Passwort.
 - Kein Server und keine gemeinsame Online-Liste für mehrere Geräte.
-- Kein Versand von E-Mails oder SMS an Teilnehmer.
+- Kein automatischer Versand von E-Mails oder SMS an Teilnehmer.
+  (Die Liste kann aber über das eigene E-Mail-Programm verschickt werden, siehe M18.)
+- Kein direktes Erzeugen von PDF-Dateien ohne Druckfenster (bräuchte eine externe Bibliothek).
 - Keine Speicherung in einer Datenbank. Die Ablage ist nur `liste.txt` und der Ordner `Bilder`.
 - Kein Zuschneiden, Drehen oder Verkleinern von Bildern.
 - Keine anderen Bildformate als JPG (also kein PNG, HEIC usw.).
@@ -176,6 +198,7 @@ Müller;Anna;0170 1234567;anna.mueller@example.de;ja;Bilder/Mueller_Anna_1766063
      Sie steht **rechts neben dem Formular**, oben bündig mit ihm.
      Ist das Fenster dafür zu schmal (zum Beispiel auf dem Handy), steht sie unter dem Formular.
   5. Überschrift „Alle Einträge“ und Tabelle mit den Spalten Name, Vorname, Telefonnummer, E-Mail, Teilnahme, Bild und einer Spalte mit den Knöpfen „Bearbeiten“ und „Löschen“
+  6. Bereich „Liste drucken oder versenden“ mit Auswahl und den Knöpfen „Drucken“, „Als PDF speichern“ und „Per E-Mail senden“ (siehe M18)
 - Jedes Eingabefeld hat eine sichtbare Beschriftung. Beim Bildfeld steht „freiwillig, nur JPG, höchstens 2 MB“.
 - Beim Bearbeiten zeigt das Formular, ob schon ein Bild vorhanden ist, und bietet „Bild entfernen“ an.
 - Die Zeile, die gerade bearbeitet wird, ist in der Tabelle hervorgehoben.
@@ -308,3 +331,14 @@ Die App gilt als fertig, wenn alle folgenden Prüfungen klappen (in Chrome oder 
 53. Eine `liste.txt` enthält „Müller;Anna“ und „müller;anna“. Nach dem Öffnen sind beide Zeilen rot hinterlegt,
     oben steht die Warnung „Anna Müller (2×)“, das Formular und alle „Bearbeiten“-Knöpfe sind gesperrt.
 54. Ich lösche einen der beiden Einträge. Warnung, rote Markierung und Sperre verschwinden sofort.
+55. Ich klicke auf „Drucken“. Das Druckfenster zeigt nur die Liste auf weißem Papier: Titel, Stand,
+    Zusammenfassung und Tabelle, ohne Formular, Knöpfe und Bilder.
+56. Ich wähle „Nur Zusagen“ und klicke auf „Drucken“. Die Liste enthält nur Personen mit „Ja“.
+57. Ich klicke auf „Als PDF speichern“, wähle im Druckfenster „Als PDF speichern“ und speichere.
+    Die PDF-Datei heißt vorgeschlagen `Teilnehmerliste_` + Datum und enthält die Liste.
+58. Bei einer Liste mit mehr Einträgen, als auf eine Seite passen, steht die Titelzeile der Tabelle auf jeder Seite.
+59. Ich klicke bei wenigen Einträgen auf „Per E-Mail senden“. Das Standard-E-Mail-Programm öffnet eine neue E-Mail
+    mit Betreff und der Liste als Text.
+60. Ich klicke bei mehr als etwa 13 Einträgen auf „Per E-Mail senden“. Eine Meldung erklärt, dass die Liste in der
+    Zwischenablage liegt; in der neuen E-Mail lässt sie sich mit Strg + V einfügen.
+61. Es gibt noch keine Einträge. Die Knöpfe „Drucken“, „Als PDF speichern“ und „Per E-Mail senden“ sind gesperrt.

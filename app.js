@@ -108,6 +108,68 @@ function zaehleTeilnahme(liste) {
   return z;
 }
 
+// --- Liste drucken, als PDF speichern oder per E-Mail senden ---
+
+const AUSWAHL_TEXTE = {
+  alle: "Alle Einträge",
+  ja: "Nur Zusagen (nehmen teil)",
+  nein: "Nur Absagen (nehmen nicht teil)"
+};
+
+// Längere mailto-Adressen schneiden manche E-Mail-Programme (z. B. Outlook) ab
+const MAX_MAILTO_LAENGE = 1800;
+
+// Wählt die Einträge für die Ausgabe aus: "alle", "ja" (nur Zusagen) oder "nein" (nur Absagen)
+function waehleAus(liste, auswahl) {
+  if (auswahl === "ja" || auswahl === "nein") {
+    return liste.filter(function (t) { return t.teilnahme === auswahl; });
+  }
+  return liste.slice();
+}
+
+function teilnahmeText(wert) {
+  if (wert === "ja") return "Ja";
+  if (wert === "nein") return "Nein";
+  return "keine Angabe";
+}
+
+// z. B. "18.12.2026, 14:05 Uhr"
+function standText(datum) {
+  return datum.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) + ", " +
+         datum.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " Uhr";
+}
+
+// Zusammenfassung, z. B. "Nehmen teil: 3 | Nehmen nicht teil: 1"
+function zusammenfassungText(liste) {
+  const z = zaehleTeilnahme(liste);
+  return "Nehmen teil: " + z.ja + " | Nehmen nicht teil: " + z.nein +
+    (z.offen > 0 ? " | Ohne Angabe: " + z.offen : "") + " | Gesamt: " + z.gesamt;
+}
+
+// Die Liste als einfacher Text (für die E-Mail)
+function listeAlsText(liste, auswahl, datum) {
+  const zeilen = [
+    "Teilnehmerliste",
+    "Stand: " + standText(datum),
+    "Auswahl: " + AUSWAHL_TEXTE[auswahl] + " (" + liste.length + ")",
+    zusammenfassungText(liste),
+    ""
+  ];
+  if (liste.length === 0) {
+    zeilen.push("(keine Einträge)");
+  }
+  liste.forEach(function (t, i) {
+    zeilen.push((i + 1) + ". " + t.name + ", " + t.vorname +
+      " | Tel. " + t.telefon + " | " + t.email + " | Teilnahme: " + teilnahmeText(t.teilnahme));
+  });
+  return zeilen.join("\r\n");
+}
+
+// Adresse, die das Standard-E-Mail-Programm mit Betreff und Text öffnet (Empfänger trägt man selbst ein)
+function mailtoAdresse(betreff, text) {
+  return "mailto:?subject=" + encodeURIComponent(betreff) + "&body=" + encodeURIComponent(text);
+}
+
 // Macht aus dem Text von liste.txt eine Teilnehmerliste.
 // Die Spalten werden an der Titelzeile erkannt. Deshalb funktionieren auch
 // alte Dateien ohne die Spalten "Teilnahme" oder "Bild".
@@ -595,6 +657,7 @@ function zeigeTabelle() {
 
   zeigeDoppelteWarnung();
   formularFreigeben();
+  ausgabeFreigeben();
   zeigeUebersicht();
 }
 
@@ -612,6 +675,133 @@ function zeigeUebersicht() {
   el("balken-ja").style.width = anteil(z.ja);
   el("balken-nein").style.width = anteil(z.nein);
   el("balken-offen").style.width = anteil(z.offen);
+}
+
+// --- Liste drucken, als PDF speichern oder per E-Mail senden ---
+
+// Knöpfe nur anbieten, wenn es Einträge gibt
+function ausgabeFreigeben() {
+  const leer = teilnehmer.length === 0;
+  ["btn-drucken", "btn-pdf", "btn-email", "ausgabe-auswahl"].forEach(function (id) {
+    el(id).disabled = leer;
+  });
+}
+
+function zeigeAusgabeHinweis(text, istFehler) {
+  const hinweis = el("ausgabe-hinweis");
+  hinweis.textContent = text;
+  hinweis.className = istFehler ? "fehler" : "";
+}
+
+// Gibt die ausgewählten Einträge zurück, oder null (mit Hinweis), wenn die Auswahl leer ist
+function ausgewaehlteListe() {
+  const auswahl = el("ausgabe-auswahl").value;
+  const liste = waehleAus(teilnehmer, auswahl);
+  if (liste.length === 0) {
+    zeigeAusgabeHinweis("Für die Auswahl „" + AUSWAHL_TEXTE[auswahl] + "“ gibt es keine Einträge.", true);
+    return null;
+  }
+  return { auswahl: auswahl, liste: liste };
+}
+
+// Baut die Druckansicht (weißes Papier, nur die Liste)
+function fuelleDruckbereich(auswahl, liste) {
+  const bereich = el("druckbereich");
+  bereich.textContent = "";
+
+  function neu(tag, text, klasse) {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    if (klasse) element.className = klasse;
+    return element;
+  }
+
+  bereich.appendChild(neu("h1", "Teilnehmerliste"));
+  bereich.appendChild(neu("p", "Stand: " + standText(new Date()), "druck-info"));
+  bereich.appendChild(neu("p", "Auswahl: " + AUSWAHL_TEXTE[auswahl] + " (" + liste.length + ")", "druck-info"));
+  bereich.appendChild(neu("p", zusammenfassungText(liste), "druck-info"));
+
+  const tabelle = neu("table");
+  const kopf = neu("tr");
+  ["Nr.", "Name", "Vorname", "Telefonnummer", "E-Mail", "Teilnahme"].forEach(function (titel) {
+    kopf.appendChild(neu("th", titel));
+  });
+  const thead = neu("thead");
+  thead.appendChild(kopf);
+  tabelle.appendChild(thead);
+
+  const tbody = neu("tbody");
+  liste.forEach(function (t, i) {
+    const tr = neu("tr");
+    tr.appendChild(neu("td", String(i + 1), "nr"));
+    [t.name, t.vorname, t.telefon, t.email, teilnahmeText(t.teilnahme)].forEach(function (wert) {
+      tr.appendChild(neu("td", wert));
+    });
+    tbody.appendChild(tr);
+  });
+  tabelle.appendChild(tbody);
+  bereich.appendChild(tabelle);
+}
+
+function drucken() {
+  const daten = ausgewaehlteListe();
+  if (!daten) return;
+  fuelleDruckbereich(daten.auswahl, daten.liste);
+  zeigeAusgabeHinweis("Das Druckfenster ist geöffnet. Wähle deinen Drucker und klicke auf „Drucken“.", false);
+  window.print();
+}
+
+function alsPdfSpeichern() {
+  const daten = ausgewaehlteListe();
+  if (!daten) return;
+  fuelleDruckbereich(daten.auswahl, daten.liste);
+  zeigeAusgabeHinweis(
+    "Wähle im Druckfenster bei „Ziel“ bzw. „Drucker“ den Eintrag „Als PDF speichern“ " +
+    "(oder „Microsoft Print to PDF“) und klicke auf „Speichern“.", false);
+  // Der Seitentitel wird als Vorschlag für den Dateinamen verwendet
+  const alterTitel = document.title;
+  const heute = new Date();
+  document.title = "Teilnehmerliste_" + heute.getFullYear() + "-" +
+    String(heute.getMonth() + 1).padStart(2, "0") + "-" + String(heute.getDate()).padStart(2, "0");
+  window.print(); // wartet, bis das Druckfenster geschlossen ist
+  document.title = alterTitel;
+}
+
+async function perEmailSenden() {
+  const daten = ausgewaehlteListe();
+  if (!daten) return;
+  const datum = new Date();
+  const text = listeAlsText(daten.liste, daten.auswahl, datum);
+  const betreff = "Teilnehmerliste – Stand " + datum.toLocaleDateString("de-DE");
+  let adresse = mailtoAdresse(betreff, text);
+
+  if (adresse.length > MAX_MAILTO_LAENGE) {
+    // Zu lang für eine mailto-Adresse: Liste in die Zwischenablage kopieren
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (fehler) {
+      zeigeAusgabeHinweis(
+        "Die Liste ist zu lang, um sie direkt in eine E-Mail einzufügen, und konnte nicht in die Zwischenablage kopiert werden. " +
+        "Bitte „Als PDF speichern“ und die PDF-Datei an eine E-Mail anhängen.", true);
+      return;
+    }
+    adresse = mailtoAdresse(betreff,
+      "Die Teilnehmerliste ist zu lang, um sie automatisch einzufügen.\r\n" +
+      "Sie liegt in der Zwischenablage: Bitte hier mit Strg + V einfügen.\r\n\r\n");
+    zeigeAusgabeHinweis(
+      "Die Liste ist lang und wurde deshalb in die Zwischenablage kopiert. " +
+      "Füge sie in der neuen E-Mail mit Strg + V ein und trag die Empfänger ein.", false);
+  } else {
+    zeigeAusgabeHinweis(
+      "Dein E-Mail-Programm öffnet sich mit der Liste. Trag nur noch die Empfänger ein. " +
+      "Öffnet sich nichts, ist auf diesem Gerät kein Standard-E-Mail-Programm eingerichtet.", false);
+  }
+  emailOeffnen(adresse);
+}
+
+// Öffnet das Standard-E-Mail-Programm
+function emailOeffnen(adresse) {
+  window.location.href = adresse;
 }
 
 // --- Popup-Fenster für die große Bildansicht ---
@@ -839,6 +1029,10 @@ function start() {
   }
   zeigeTabelle(); // zeigt den Hinweis "Bitte zuerst oben den Ordner öffnen."
   el("btn-oeffnen").addEventListener("click", ordnerOeffnen);
+  el("btn-drucken").addEventListener("click", drucken);
+  el("btn-pdf").addEventListener("click", alsPdfSpeichern);
+  el("btn-email").addEventListener("click", perEmailSenden);
+  el("ausgabe-auswahl").addEventListener("change", function () { zeigeAusgabeHinweis("", false); });
   el("formular").addEventListener("submit", formularAbschicken);
   el("btn-abbrechen").addEventListener("click", function () {
     bearbeitenBeenden();
