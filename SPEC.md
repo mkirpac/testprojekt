@@ -181,10 +181,28 @@ Müller;Anna;0170 1234567;anna.mueller@example.de;ja;Bilder/Mueller_Anna_1766063
 - Die Zeile, die gerade bearbeitet wird, ist in der Tabelle hervorgehoben.
 - Schriftart: Arial (einfache Schrift ohne Verzierungen).
   Falls Arial fehlt, wird eine ähnliche Schrift verwendet: `font-family: Arial, sans-serif;`
-- Schriftgröße: 11 px
+- Schriftgröße: 15 px (früher 11 px; für bessere Lesbarkeit erhöht)
 - Hintergrund: immer schwarz (`#000000`)
 - Schriftfarbe: weiß (`#ffffff`), damit der Text auf dem schwarzen Hintergrund gut lesbar ist.
 - Die Titelzeile der Tabelle hebt sich von den anderen Zeilen ab (zum Beispiel fett und mit eigener Hintergrundfarbe).
+
+### Design (modern und benutzerfreundlich)
+
+- Die Bereiche (Kopf, Formular, Übersicht, Liste) stehen in dunkelgrauen „Karten“ mit abgerundeten Ecken
+  auf dem schwarzen Hintergrund. Die Seite ist höchstens 1200 px breit und mittig.
+- Eine Akzentfarbe (Blau) für die wichtigsten Knöpfe („Ordner öffnen“, „Eintragen“/„Speichern“).
+  Grün = nimmt teil, Orange = nimmt nicht teil, Rot = Fehler, fehlende Angabe, Löschen.
+- Eingabefelder und Knöpfe sind mindestens 44 px hoch, damit man sie auch auf dem Tablet gut treffen kann.
+- Pflichtfelder haben einen roten Stern (*). Jedes Feld zeigt ein Beispiel (zum Beispiel „z. B. 0170 1234567“).
+- Name/Vorname und Telefon/E-Mail stehen jeweils nebeneinander, auf schmalen Bildschirmen untereinander.
+- Die Teilnahme wird mit zwei großen Kacheln „✓ Ja, ich bin dabei“ und „✗ Nein, leider nicht“ gewählt.
+  Die gewählte Kachel leuchtet grün bzw. orange.
+- Fehlerhafte Felder sind rot umrandet; die Hinweise stehen gesammelt in einem roten Kasten über dem Knopf.
+- Die Übersicht zeigt große Zahlen und darunter einen farbigen Balken mit dem Anteil der Zu- und Absagen.
+  Am Computer bleibt sie beim Scrollen sichtbar.
+- Ist die Liste leer, steht dort ein Hinweis („Bitte zuerst oben den Ordner öffnen.“ bzw. „Noch keine Einträge …“).
+- Mit der Tastatur ist immer gut sichtbar, wo man gerade ist (blauer Rahmen).
+- Auf Handy und Tablet stehen alle Bereiche untereinander.
 
 ## 6. Technik und Grenzen
 
@@ -253,7 +271,7 @@ Die App gilt als fertig, wenn alle folgenden Prüfungen klappen (in Chrome oder 
 21. Ich schließe den Browser, öffne die App neu und wähle den Ordner aus. Alle Einträge und Bilder sind wieder da, sortiert.
 22. Ich öffne eine alte `liste.txt` ohne Spalte „Bild“. Alle Einträge werden geladen.
 23. Ich öffne die App in Firefox. Ein verständlicher Hinweis erklärt, dass Chrome oder Edge nötig ist.
-24. Der Hintergrund ist schwarz, die Schrift ist weiß, Arial, 11 px.
+24. Der Hintergrund ist schwarz, die Schrift ist weiß, Arial, 15 px.
 25. Die Seite lädt keine Dateien aus dem Internet (keine externen Bibliotheken).
 26. Ich klicke auf ein Vorschaubild. Ein Popup mit dem großen Bild öffnet sich. Mit „Schließen“ verschwindet es wieder.
 27. Ich öffne ein Bild mit 3000 × 1500 Pixeln. Es wird 1200 × 600 Pixel groß angezeigt (gleiches Seitenverhältnis).

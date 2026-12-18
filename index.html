@@ -6,138 +6,166 @@
   <title>Teilnehmerliste</title>
   <!-- Versionsnummer (?v=...) bei jeder Änderung an style.css oder app.js erhöhen,
        damit der Browser nicht alte Dateien aus seinem Zwischenspeicher verwendet -->
-  <link rel="stylesheet" href="style.css?v=2026-12-18-4">
+  <link rel="stylesheet" href="style.css?v=2026-12-18-6">
 </head>
 <body>
-  <h1>Teilnehmerliste</h1>
+  <main class="seite">
 
-  <!-- Bereich für den Ordner mit liste.txt und Bilder -->
-  <section class="datei-bereich">
-    <p id="datei-status">
-      Bitte zuerst den Ordner öffnen, in dem liste.txt und der Ordner Bilder liegen
-      (oder angelegt werden sollen), zum Beispiel den Projektordner.
-    </p>
-    <button type="button" id="btn-oeffnen">Ordner öffnen</button>
-    <p id="browser-hinweis" class="fehler" hidden>
-      Dieser Browser kann liste.txt und die Bilder nicht direkt speichern.
-      Bitte öffne diese Seite am Computer in Google Chrome oder Microsoft Edge.
-    </p>
-  </section>
-
-  <!-- Warnung bei doppelten Einträgen (wird von app.js gefüllt) -->
-  <div id="doppelt-warnung" class="warnbox" role="alert" hidden></div>
-
-  <!-- Oberer Bereich: links das Formular, rechts daneben die Übersicht -->
-  <div class="oben">
-
-  <!-- Formular zum Eintragen und Bearbeiten -->
-  <form id="formular" novalidate>
-    <fieldset id="eingabe" disabled>
-      <legend id="formular-titel">Neu eintragen</legend>
-
-      <div class="feld">
-        <label for="name">Name</label>
-        <input type="text" id="name" autocomplete="family-name">
+    <!-- Kopfbereich: Titel und Ordner -->
+    <header class="kopf karte">
+      <div class="kopf-text">
+        <h1>Teilnehmerliste</h1>
+        <p class="untertitel">Trag dich ein und sag uns, ob du dabei bist.</p>
       </div>
-      <div class="feld">
-        <label for="vorname">Vorname</label>
-        <input type="text" id="vorname" autocomplete="given-name">
+      <div class="ordner">
+        <button type="button" id="btn-oeffnen" class="knopf-primaer">📁 Ordner öffnen</button>
       </div>
-      <div class="feld">
-        <label for="telefon">Telefonnummer</label>
-        <input type="tel" id="telefon" autocomplete="tel">
-      </div>
-      <div class="feld">
-        <label for="email">E-Mail</label>
-        <input type="email" id="email" autocomplete="email">
-      </div>
-      <fieldset id="teilnahme" class="auswahl">
-        <legend>Nimmst du an der Veranstaltung teil?</legend>
-        <label><input type="radio" name="teilnahme" value="ja"> Ja</label>
-        <label><input type="radio" name="teilnahme" value="nein"> Nein</label>
-      </fieldset>
+      <p id="datei-status">
+        Bitte zuerst den Ordner öffnen, in dem liste.txt und der Ordner Bilder liegen
+        (oder angelegt werden sollen), zum Beispiel den Projektordner.
+      </p>
+      <p id="browser-hinweis" class="fehler" hidden>
+        Dieser Browser kann liste.txt und die Bilder nicht direkt speichern.
+        Bitte öffne diese Seite am Computer in Google Chrome oder Microsoft Edge.
+      </p>
+    </header>
 
-      <div class="feld">
-        <label for="bild">Bild (freiwillig, nur JPG, höchstens 2 MB)</label>
-        <input type="file" id="bild" accept=".jpg,.jpeg,image/jpeg">
-        <div id="bild-aktuell" hidden>
-          <span id="bild-aktuell-text"></span>
-          <label class="inline"><input type="checkbox" id="bild-entfernen"> Bild entfernen</label>
+    <!-- Warnung bei doppelten Einträgen (wird von app.js gefüllt) -->
+    <div id="doppelt-warnung" class="warnbox" role="alert" hidden></div>
+
+    <!-- Oberer Bereich: links das Formular, rechts daneben die Übersicht -->
+    <div class="oben">
+
+      <!-- Formular zum Eintragen und Bearbeiten -->
+      <form id="formular" class="karte" novalidate>
+        <fieldset id="eingabe" disabled>
+          <legend id="formular-titel">Neu eintragen</legend>
+          <p class="pflicht-hinweis">Felder mit <span class="stern">*</span> sind Pflichtfelder.</p>
+
+          <div class="feld-raster">
+            <div class="feld">
+              <label for="name">Name <span class="stern">*</span></label>
+              <input type="text" id="name" autocomplete="family-name" placeholder="z. B. Müller">
+            </div>
+            <div class="feld">
+              <label for="vorname">Vorname <span class="stern">*</span></label>
+              <input type="text" id="vorname" autocomplete="given-name" placeholder="z. B. Anna">
+            </div>
+            <div class="feld">
+              <label for="telefon">Telefonnummer <span class="stern">*</span></label>
+              <input type="tel" id="telefon" autocomplete="tel" inputmode="numeric" placeholder="z. B. 0170 1234567">
+            </div>
+            <div class="feld">
+              <label for="email">E-Mail <span class="stern">*</span></label>
+              <input type="email" id="email" autocomplete="email" placeholder="z. B. anna@example.de">
+            </div>
+          </div>
+
+          <fieldset id="teilnahme" class="auswahl">
+            <legend>Nimmst du an der Veranstaltung teil? <span class="stern">*</span></legend>
+            <div class="segmente">
+              <label class="segment segment-ja">
+                <input type="radio" name="teilnahme" value="ja">
+                <span>✓ Ja, ich bin dabei</span>
+              </label>
+              <label class="segment segment-nein">
+                <input type="radio" name="teilnahme" value="nein">
+                <span>✗ Nein, leider nicht</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="feld">
+            <label for="bild">Bild <span class="leise">(freiwillig, nur JPG, höchstens 2 MB)</span></label>
+            <input type="file" id="bild" accept=".jpg,.jpeg,image/jpeg">
+            <div id="bild-aktuell" hidden>
+              <span id="bild-aktuell-text"></span>
+              <label class="inline"><input type="checkbox" id="bild-entfernen"> Bild entfernen</label>
+            </div>
+          </div>
+
+          <p id="hinweis" class="fehler" role="alert"></p>
+
+          <div class="knoepfe">
+            <button type="submit" id="btn-eintragen" class="knopf-primaer">Eintragen</button>
+            <button type="button" id="btn-abbrechen" class="knopf-zweitrangig" hidden>Abbrechen</button>
+          </div>
+        </fieldset>
+      </form>
+
+      <!-- Übersicht: wie viele nehmen teil, wie viele nicht -->
+      <section class="uebersicht-bereich karte">
+        <h2>Übersicht</h2>
+        <table class="uebersicht">
+          <thead>
+            <tr>
+              <th>Teilnahme</th>
+              <th>Anzahl</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="teilnahme-ja">
+              <td>✓ Nehmen teil</td>
+              <td id="anzahl-ja">0</td>
+            </tr>
+            <tr class="teilnahme-nein">
+              <td>✗ Nehmen nicht teil</td>
+              <td id="anzahl-nein">0</td>
+            </tr>
+            <tr id="zeile-offen" class="ungueltig" hidden>
+              <td>⚠ Ohne Angabe</td>
+              <td id="anzahl-offen">0</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <th>Gesamt</th>
+              <th id="anzahl-gesamt">0</th>
+            </tr>
+          </tfoot>
+        </table>
+        <!-- Balken: Anteil der Zu- und Absagen (die genauen Zahlen stehen in der Tabelle) -->
+        <div class="balken" aria-hidden="true">
+          <span id="balken-ja" class="balken-ja"></span>
+          <span id="balken-nein" class="balken-nein"></span>
+          <span id="balken-offen" class="balken-offen"></span>
         </div>
+      </section>
+
+    </div>
+
+    <!-- Tabelle mit allen Teilnehmern -->
+    <section class="karte liste-karte">
+      <h2>Alle Einträge</h2>
+      <div class="tabelle-bereich">
+        <table class="liste-tabelle">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Vorname</th>
+              <th>Telefonnummer</th>
+              <th>E-Mail</th>
+              <th>Teilnahme</th>
+              <th>Bild</th>
+              <th>Aktionen</th>
+            </tr>
+          </thead>
+          <tbody id="liste"></tbody>
+        </table>
       </div>
+    </section>
 
-      <div class="knoepfe">
-        <button type="submit" id="btn-eintragen">Eintragen</button>
-        <button type="button" id="btn-abbrechen" hidden>Abbrechen</button>
-      </div>
-
-      <p id="hinweis" class="fehler" role="alert"></p>
-    </fieldset>
-  </form>
-
-  <!-- Übersicht: wie viele nehmen teil, wie viele nicht -->
-  <section class="uebersicht-bereich">
-  <h2>Übersicht</h2>
-  <table class="uebersicht">
-    <thead>
-      <tr>
-        <th>Teilnahme</th>
-        <th>Anzahl</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr class="teilnahme-ja">
-        <td>✓ Nehmen teil</td>
-        <td id="anzahl-ja">0</td>
-      </tr>
-      <tr class="teilnahme-nein">
-        <td>✗ Nehmen nicht teil</td>
-        <td id="anzahl-nein">0</td>
-      </tr>
-      <tr id="zeile-offen" class="ungueltig" hidden>
-        <td>⚠ Ohne Angabe</td>
-        <td id="anzahl-offen">0</td>
-      </tr>
-    </tbody>
-    <tfoot>
-      <tr>
-        <th>Gesamt</th>
-        <th id="anzahl-gesamt">0</th>
-      </tr>
-    </tfoot>
-  </table>
-  </section>
-
-  </div>
-
-  <!-- Tabelle mit allen Teilnehmern -->
-  <h2>Alle Einträge</h2>
-  <div class="tabelle-bereich">
-    <table>
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Vorname</th>
-          <th>Telefonnummer</th>
-          <th>E-Mail</th>
-          <th>Teilnahme</th>
-          <th>Bild</th>
-          <th>Aktionen</th>
-        </tr>
-      </thead>
-      <tbody id="liste"></tbody>
-    </table>
-  </div>
+  </main>
 
   <!-- Popup-Fenster für die große Ansicht eines Bildes -->
   <dialog id="bild-popup" aria-labelledby="popup-titel">
     <div class="popup-kopf">
       <span id="popup-titel"></span>
-      <button type="button" id="btn-popup-schliessen">Schließen</button>
+      <button type="button" id="btn-popup-schliessen" class="knopf-zweitrangig">Schließen</button>
     </div>
     <img id="popup-bild" alt="">
   </dialog>
 
-  <script src="app.js?v=2026-12-18-4"></script>
+  <script src="app.js?v=2026-12-18-6"></script>
 </body>
 </html>

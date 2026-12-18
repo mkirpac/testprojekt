@@ -572,11 +572,26 @@ function zeigeTabelle() {
     const bearbeiten = knopf("Bearbeiten", function () { bearbeitenStarten(t.id); });
     bearbeiten.disabled = gibtDoppelte();
     aktionen.appendChild(bearbeiten);
-    aktionen.appendChild(knopf("Löschen", function () { loesche(t.id); }));
+    const loeschen = knopf("Löschen", function () { loesche(t.id); });
+    loeschen.className = "knopf-gefahr";
+    aktionen.appendChild(loeschen);
     tr.appendChild(aktionen);
 
     tbody.appendChild(tr);
   });
+
+  // Hinweis, wenn es noch keine Einträge gibt
+  if (teilnehmer.length === 0) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 7;
+    td.className = "leer";
+    td.textContent = ordner
+      ? "Noch keine Einträge. Trag dich als Erste oder Erster oben ein!"
+      : "Bitte zuerst oben den Ordner öffnen.";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
 
   zeigeDoppelteWarnung();
   formularFreigeben();
@@ -591,6 +606,12 @@ function zeigeUebersicht() {
   el("anzahl-offen").textContent = z.offen;
   el("zeile-offen").hidden = z.offen === 0; // Zeile "Ohne Angabe" nur zeigen, wenn es solche Einträge gibt
   el("anzahl-gesamt").textContent = z.gesamt;
+
+  // Balken: Anteile in Prozent
+  function anteil(n) { return z.gesamt > 0 ? (n / z.gesamt * 100) + "%" : "0%"; }
+  el("balken-ja").style.width = anteil(z.ja);
+  el("balken-nein").style.width = anteil(z.nein);
+  el("balken-offen").style.width = anteil(z.offen);
 }
 
 // --- Popup-Fenster für die große Bildansicht ---
@@ -812,9 +833,11 @@ function start() {
   if (!("showDirectoryPicker" in window)) {
     el("browser-hinweis").hidden = false;
     el("btn-oeffnen").disabled = true;
-    el("datei-status").textContent = "";
+    el("datei-status").hidden = true;
+    zeigeTabelle();
     return;
   }
+  zeigeTabelle(); // zeigt den Hinweis "Bitte zuerst oben den Ordner öffnen."
   el("btn-oeffnen").addEventListener("click", ordnerOeffnen);
   el("formular").addEventListener("submit", formularAbschicken);
   el("btn-abbrechen").addEventListener("click", function () {

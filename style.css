@@ -1,11 +1,38 @@
-/* Grundeinstellungen laut SPEC: Arial, 11 px, weiß auf schwarz */
+/* ============================================================
+   Teilnehmerliste – Design
+   Vorgaben aus SPEC.md: Arial, 15 px, Hintergrund schwarz, Schrift weiß
+   ============================================================ */
+
+/* --- Farben und Maße an einer Stelle (zum leichten Anpassen) --- */
+:root {
+  --hintergrund: #000000;
+  --karte: #111214;
+  --karte-rand: #26282c;
+  --feld: #1a1c20;
+  --feld-rand: #3a3d44;
+  --text: #ffffff;
+  --text-leise: #a8adb5;
+  --akzent: #2f6fe4;
+  --akzent-hell: #4f8cff;
+  --gruen: #4ade80;
+  --orange: #fb923c;
+  --rot: #f87171;
+  --rot-dunkel: #3a0d0d;
+  --radius: 12px;
+  --radius-klein: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
-  padding: 16px;
-  background: #000000;
-  color: #ffffff;
+  background: var(--hintergrund);
+  color: var(--text);
   font-family: Arial, sans-serif;
-  font-size: 11px;
+  font-size: 15px;
+  line-height: 1.5;
 }
 
 /* Elemente mit "hidden" sind immer unsichtbar */
@@ -13,95 +40,381 @@ body {
   display: none !important;
 }
 
-h1 {
-  font-size: 2em;
-  margin-top: 0;
+/* --- Seitenaufbau --- */
+.seite {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
-/* Eingabefelder und Knöpfe übernehmen Schrift und Farben */
+.karte {
+  background: var(--karte);
+  border: 1px solid var(--karte-rand);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+}
+
+h1 {
+  font-size: 2em;
+  line-height: 1.2;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.2em;
+  margin: 0 0 14px 0;
+}
+
+.untertitel {
+  margin: 4px 0 0 0;
+  color: var(--text-leise);
+}
+
+.leise {
+  color: var(--text-leise);
+  font-weight: normal;
+}
+
+/* --- Kopfbereich --- */
+.kopf {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 16px 24px;
+}
+
+#datei-status,
+#browser-hinweis {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 10px 14px;
+  background: #16181c;
+  border-left: 4px solid var(--feld-rand);
+  border-radius: var(--radius-klein);
+  color: var(--text-leise);
+}
+
+#datei-status.ok {
+  border-left-color: var(--gruen);
+  color: var(--text);
+}
+
+#datei-status.fehler,
+#browser-hinweis {
+  border-left-color: var(--rot);
+  color: var(--text);
+  background: #1c1010;
+}
+
+/* --- Warnung bei doppelten Einträgen --- */
+.warnbox {
+  border: 1px solid var(--rot);
+  border-left: 6px solid var(--rot);
+  background: var(--rot-dunkel);
+  color: var(--text);
+  font-weight: bold;
+  padding: 14px 18px;
+  border-radius: var(--radius);
+}
+
+/* --- Knöpfe --- */
+button,
 input,
-button {
+select {
   font: inherit;
-  color: #ffffff;
-  background: #222222;
-  border: 1px solid #888888;
-  border-radius: 3px;
-  padding: 4px 8px;
+  color: inherit;
 }
 
 button {
   cursor: pointer;
+  border-radius: var(--radius-klein);
+  border: 1px solid var(--feld-rand);
+  background: var(--feld);
+  padding: 8px 14px;
+  min-height: 40px;
+  transition: background 0.15s, border-color 0.15s, transform 0.05s;
 }
 
 button:hover:not(:disabled) {
-  background: #444444;
+  background: #24272c;
+  border-color: #555a63;
 }
 
-input:focus,
-button:focus {
-  outline: 2px solid #4da6ff;
-  outline-offset: 1px;
+button:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
-/* Feld mit fehlender oder falscher Eingabe */
-input[aria-invalid="true"] {
-  border-color: #ff6b6b;
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
-.datei-bereich {
-  margin-bottom: 16px;
+.knopf-primaer {
+  background: var(--akzent);
+  border-color: var(--akzent);
+  color: #ffffff;
+  font-weight: bold;
+  padding: 10px 20px;
+  min-height: 44px;
 }
 
-#datei-status.ok {
-  color: #7ee787;
+.knopf-primaer:hover:not(:disabled) {
+  background: var(--akzent-hell);
+  border-color: var(--akzent-hell);
 }
 
-.fehler {
-  color: #ff6b6b;
+.knopf-zweitrangig {
+  background: transparent;
 }
 
-/* Formular */
+.knopf-gefahr {
+  color: var(--rot);
+  border-color: #5a2a2a;
+  background: transparent;
+}
+
+.knopf-gefahr:hover:not(:disabled) {
+  background: var(--rot-dunkel);
+  border-color: var(--rot);
+}
+
+/* Deutlich sichtbarer Rahmen, wenn man mit der Tastatur arbeitet */
+:focus-visible {
+  outline: 3px solid var(--akzent-hell);
+  outline-offset: 2px;
+}
+
+/* --- Oberer Bereich: Formular links, Übersicht rechts --- */
+.oben {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+}
+
+/* --- Formular --- */
 fieldset {
-  border: 1px solid #555555;
-  padding: 12px;
-  margin: 0 0 16px 0;
-  max-width: 400px;
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+#eingabe > legend {
+  font-size: 1.2em;
+  font-weight: bold;
+  padding: 0;
+  margin-bottom: 4px;
 }
 
 fieldset:disabled {
-  opacity: 0.5;
+  opacity: 0.55;
 }
 
-legend {
-  font-weight: bold;
-  padding: 0 4px;
+.pflicht-hinweis {
+  margin: 0 0 16px 0;
+  color: var(--text-leise);
+  font-size: 0.9em;
+}
+
+.stern {
+  color: var(--rot);
+}
+
+.feld-raster {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 16px;
+  margin-bottom: 16px;
 }
 
 .feld {
   display: flex;
   flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.feld-raster .feld {
+  margin-bottom: 0;
+}
+
+.feld > label {
+  font-weight: bold;
+}
+
+input[type="text"],
+input[type="tel"],
+input[type="email"] {
+  height: 44px;
+  padding: 0 12px;
+  background: var(--feld);
+  border: 1px solid var(--feld-rand);
+  border-radius: var(--radius-klein);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+input::placeholder {
+  color: #6b7079;
+}
+
+input[type="text"]:focus,
+input[type="tel"]:focus,
+input[type="email"]:focus {
+  outline: none;
+  border-color: var(--akzent-hell);
+  box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.3);
+}
+
+/* Feld mit fehlender oder falscher Eingabe: bleibt rot, auch wenn der Cursor darin steht */
+input[aria-invalid="true"],
+input[aria-invalid="true"]:focus {
+  border-color: var(--rot) !important;
+  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.25);
+}
+
+/* Wer in den Systemeinstellungen "weniger Bewegung" gewählt hat, bekommt keine Übergänge */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+/* Datei-Auswahl */
+input[type="file"] {
+  padding: 8px;
+  background: var(--feld);
+  border: 1px dashed var(--feld-rand);
+  border-radius: var(--radius-klein);
+  color: var(--text-leise);
+}
+
+input[type="file"]::file-selector-button {
+  font: inherit;
+  color: var(--text);
+  background: #24272c;
+  border: 1px solid var(--feld-rand);
+  border-radius: 6px;
+  padding: 6px 12px;
+  margin-right: 12px;
+  cursor: pointer;
+}
+
+#bild-aktuell {
+  color: var(--text-leise);
+  font-size: 0.9em;
+}
+
+label.inline {
+  margin-left: 8px;
+  cursor: pointer;
+  color: var(--text);
+}
+
+input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  accent-color: var(--akzent-hell);
+}
+
+/* Teilnahme: zwei große Auswahl-Kacheln statt kleiner Kreise */
+.auswahl {
+  margin-bottom: 16px;
+}
+
+.auswahl > legend {
+  font-weight: bold;
+  padding: 0;
   margin-bottom: 8px;
 }
 
-.feld label {
-  margin-bottom: 2px;
+.segmente {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 
-.knoepfe button {
-  margin-right: 6px;
+.segment {
+  position: relative;
+  cursor: pointer;
 }
 
+/* Der eigentliche Auswahlknopf bleibt für Tastatur und Vorlesesoftware erhalten, ist aber unsichtbar */
+.segment input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.segment span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--feld-rand);
+  border-radius: var(--radius-klein);
+  background: var(--feld);
+  font-weight: bold;
+  text-align: center;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.segment:hover span {
+  border-color: #555a63;
+}
+
+.segment input:focus-visible + span {
+  outline: 3px solid var(--akzent-hell);
+  outline-offset: 2px;
+}
+
+.segment-ja input:checked + span {
+  background: rgba(74, 222, 128, 0.15);
+  border-color: var(--gruen);
+  color: var(--gruen);
+}
+
+.segment-nein input:checked + span {
+  background: rgba(251, 146, 60, 0.15);
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
+.auswahl[aria-invalid="true"] .segment span {
+  border-color: var(--rot);
+}
+
+/* Hinweise beim Ausfüllen */
 #hinweis {
-  margin: 8px 0 0 0;
-  min-height: 1em;
+  margin: 0 0 16px 0;
+  padding: 10px 14px;
+  background: #1c1010;
+  border-left: 4px solid var(--rot);
+  border-radius: var(--radius-klein);
+  color: var(--text);
 }
 
-/* Tabelle: hat eine eigene Bildlaufleiste,
-   damit die Titelzeile beim Scrollen oben bleiben kann */
-.tabelle-bereich {
-  max-height: 70vh;
-  overflow: auto;
-  border: 1px solid #555555;
+#hinweis:empty {
+  display: none;
+}
+
+.knoepfe {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* --- Übersicht --- */
+.uebersicht-bereich {
+  position: sticky;
+  top: 20px;
 }
 
 table {
@@ -112,164 +425,21 @@ table {
 th,
 td {
   text-align: left;
-  padding: 4px 8px;
-  border-bottom: 1px solid #333333;
-  white-space: nowrap;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--karte-rand);
 }
 
-/* Titelzeile bleibt immer oben sichtbar */
-thead th {
-  position: sticky;
-  top: 0;
-  background: #333333;
-  font-weight: bold;
-  z-index: 1;
+table.uebersicht th,
+table.uebersicht td {
+  padding: 10px 4px;
 }
 
-/* Warnung bei doppelten Einträgen */
-.warnbox {
-  border: 2px solid #ff6b6b;
-  background: #3a0d0d;
-  color: #ffffff;
-  font-weight: bold;
-  padding: 8px 12px;
-  margin-bottom: 16px;
-  border-radius: 4px;
-}
-
-/* Doppelt eingetragene Zeilen */
-tr.doppelt td {
-  background: #3a0d0d;
-}
-
-tr.doppelt td:first-child {
-  border-left: 3px solid #ff6b6b;
-}
-
-button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-/* Zeile, die gerade bearbeitet wird */
-tr.in-bearbeitung td {
-  background: #1f3a5f;
-}
-
-td button {
-  margin-right: 4px;
-}
-
-/* Bildfeld im Formular */
-#bild-aktuell {
-  margin-top: 4px;
-}
-
-label.inline {
-  margin-left: 8px;
-}
-
-input[type="checkbox"] {
-  vertical-align: middle;
-}
-
-/* Vorschaubild in der Tabelle */
-td.bild-zelle {
-  vertical-align: middle;
-}
-
-/* Das Vorschaubild ist ein Knopf, damit man es anklicken
-   (oder mit der Tastatur auswählen) kann */
-button.bild-knopf {
-  display: block;
-  padding: 0;
-  border: 1px solid #555555;
-  background: #000000;
-  cursor: zoom-in;
-}
-
-/* "contain": Das ganze Bild ist zu sehen, nichts wird verzerrt oder abgeschnitten */
-button.bild-knopf img {
-  display: block;
-  width: 40px;
-  height: 40px;
-  object-fit: contain;
-}
-
-/* E-Mail-Adresse mit falschem Format, fehlende Teilnahme-Angabe */
-td.ungueltig {
-  color: #ff6b6b;
-}
-
-/* Auswahl Ja/Nein für die Teilnahme */
-fieldset.auswahl {
-  border: 1px solid #555555;
-  padding: 6px 8px;
-  margin: 0 0 8px 0;
-}
-
-fieldset.auswahl legend {
-  font-weight: normal;
-}
-
-fieldset.auswahl label {
-  margin-right: 16px;
-  cursor: pointer;
-}
-
-fieldset.auswahl[aria-invalid="true"] {
-  border-color: #ff6b6b;
-}
-
-td.teilnahme-ja,
-tr.teilnahme-ja td {
-  color: #7ee787;
-}
-
-td.teilnahme-nein,
-tr.teilnahme-nein td {
-  color: #ffb86b;
-}
-
-tr.ungueltig td {
-  color: #ff6b6b;
-}
-
-h2 {
-  font-size: 1.4em;
-  margin: 16px 0 6px 0;
-}
-
-/* Oberer Bereich: Formular links, Übersicht rechts daneben.
-   Ist das Fenster zu schmal, rutscht die Übersicht unter das Formular (flex-wrap). */
-.oben {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 24px;
-}
-
-.oben #formular {
-  flex: 0 1 400px;
-}
-
-/* Überschrift der Übersicht auf gleicher Höhe wie der Rahmen des Formulars */
-.uebersicht-bereich h2 {
-  margin-top: 0;
-}
-
-/* Übersichtstabelle: schmal, Zahlen rechtsbündig */
-table.uebersicht {
-  width: auto;
-  min-width: 220px;
-  border: 1px solid #555555;
-  margin-bottom: 8px;
-}
-
-/* Die Titelzeile der Übersicht soll nicht oben "kleben" bleiben,
-   das gilt nur für die große Teilnehmertabelle */
 table.uebersicht thead th {
-  position: static;
+  color: var(--text-leise);
+  font-size: 0.85em;
+  font-weight: normal;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 table.uebersicht td:last-child,
@@ -277,22 +447,183 @@ table.uebersicht th:last-child {
   text-align: right;
 }
 
-table.uebersicht tfoot th {
-  border-top: 2px solid #888888;
-  border-bottom: none;
+table.uebersicht td:last-child {
+  font-size: 1.5em;
+  font-weight: bold;
 }
 
-/* Popup-Fenster für die große Bildansicht */
-dialog#bild-popup {
-  padding: 8px;
+table.uebersicht tfoot th {
+  border-bottom: none;
+  border-top: 2px solid var(--feld-rand);
+  font-size: 1.05em;
+}
+
+table.uebersicht tfoot th:last-child {
+  font-size: 1.5em;
+}
+
+/* Balken mit dem Anteil der Zu- und Absagen */
+.balken {
+  display: flex;
+  height: 10px;
+  margin-top: 16px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--feld);
+}
+
+.balken span {
+  display: block;
+  height: 100%;
+  transition: width 0.3s;
+}
+
+.balken-ja {
+  background: var(--gruen);
+}
+
+.balken-nein {
+  background: var(--orange);
+}
+
+.balken-offen {
+  background: var(--rot);
+}
+
+/* Farben für Teilnahme und Fehler */
+td.teilnahme-ja,
+tr.teilnahme-ja td {
+  color: var(--gruen);
+  font-weight: bold;
+}
+
+td.teilnahme-nein,
+tr.teilnahme-nein td {
+  color: var(--orange);
+  font-weight: bold;
+}
+
+td.ungueltig,
+tr.ungueltig td {
+  color: var(--rot);
+  font-weight: bold;
+}
+
+/* --- Tabelle mit allen Einträgen --- */
+.liste-karte {
+  padding-bottom: 8px;
+}
+
+/* Eigene Bildlaufleiste, damit die Titelzeile beim Scrollen oben bleiben kann */
+.tabelle-bereich {
+  max-height: 70vh;
+  overflow: auto;
+  margin: 0 -24px;
+}
+
+.liste-tabelle th:first-child,
+.liste-tabelle td:first-child {
+  padding-left: 24px;
+}
+
+.liste-tabelle th:last-child,
+.liste-tabelle td:last-child {
+  padding-right: 24px;
+}
+
+.liste-tabelle td {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* Titelzeile bleibt immer oben sichtbar */
+.liste-tabelle thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #1a1c20;
+  color: var(--text-leise);
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.liste-tabelle tbody tr:hover td {
+  background: #17191d;
+}
+
+/* Hinweis, wenn die Liste noch leer ist */
+td.leer {
+  text-align: center;
+  color: var(--text-leise);
+  padding: 32px 12px;
+  white-space: normal;
+}
+
+/* Zeile, die gerade bearbeitet wird */
+tr.in-bearbeitung td,
+tr.in-bearbeitung:hover td {
+  background: #12284a;
+}
+
+/* Doppelt eingetragene Zeilen */
+tr.doppelt td,
+tr.doppelt:hover td {
+  background: var(--rot-dunkel);
+}
+
+tr.doppelt td:first-child {
+  box-shadow: inset 4px 0 0 var(--rot);
+}
+
+/* Knöpfe in der Tabelle etwas kleiner */
+.liste-tabelle td button {
+  min-height: 34px;
+  padding: 4px 12px;
+  margin-right: 6px;
+  font-size: 0.9em;
+}
+
+/* Vorschaubild: anklickbar, nicht verzerrt (contain) */
+td.bild-zelle {
+  vertical-align: middle;
+}
+
+button.bild-knopf {
+  display: block;
+  padding: 0;
+  min-height: 0;
+  border: 1px solid var(--feld-rand);
+  border-radius: var(--radius-klein);
   background: #000000;
-  color: #ffffff;
-  border: 1px solid #888888;
-  border-radius: 4px;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+button.bild-knopf img {
+  display: block;
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+button.bild-knopf:hover {
+  border-color: var(--akzent-hell);
+}
+
+/* --- Popup-Fenster für die große Bildansicht --- */
+dialog#bild-popup {
+  padding: 12px;
+  background: var(--karte);
+  color: var(--text);
+  border: 1px solid var(--karte-rand);
+  border-radius: var(--radius);
 }
 
 dialog#bild-popup::backdrop {
   background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(4px);
 }
 
 .popup-kopf {
@@ -300,7 +631,8 @@ dialog#bild-popup::backdrop {
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
+  font-weight: bold;
 }
 
 /* Großes Bild:
@@ -312,6 +644,47 @@ dialog#bild-popup::backdrop {
   width: auto;
   height: auto;
   max-width: min(1200px, 90vw);
-  max-height: min(1200px, calc(90vh - 60px));
+  max-height: min(1200px, calc(90vh - 80px));
   margin: 0 auto;
+  border-radius: var(--radius-klein);
+}
+
+/* --- Kleinere Bildschirme --- */
+@media (max-width: 860px) {
+  .oben {
+    grid-template-columns: 1fr;
+  }
+
+  .uebersicht-bereich {
+    position: static;
+  }
+}
+
+@media (max-width: 600px) {
+  .seite {
+    padding: 12px 10px 32px;
+    gap: 14px;
+  }
+
+  .karte {
+    padding: 16px;
+  }
+
+  .kopf {
+    grid-template-columns: 1fr;
+  }
+
+  .feld-raster,
+  .segmente {
+    grid-template-columns: 1fr;
+  }
+
+  .tabelle-bereich {
+    margin: 0 -16px;
+  }
+
+  .liste-tabelle th:first-child,
+  .liste-tabelle td:first-child {
+    padding-left: 16px;
+  }
 }
