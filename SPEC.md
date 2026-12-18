@@ -3,7 +3,8 @@
 ## 1. Zweck
 
 Eine einfache Webseite, auf der sich Teilnehmer mit ihren Kontaktdaten und auf Wunsch mit einem Bild in eine Liste eintragen.
-Die Liste wird als Tabelle angezeigt und ist immer alphabetisch nach Familiennamen sortiert.
+Die Liste wird als Tabelle angezeigt und ist zunächst alphabetisch nach Familiennamen sortiert;
+man kann sie aber nach jeder Spalte sortieren.
 So findet man jede Person schnell wieder.
 Alle Einträge und Bilder werden in der Datenbank des Browsers (IndexedDB) gespeichert.
 Mit einer Datenbank-Datei (`.json`) kann man alles sichern und auf ein anderes Gerät oder in einen anderen Browser hochladen.
@@ -24,7 +25,7 @@ Die Nutzer brauchen keine Computerkenntnisse. Die Seite muss ohne Erklärung bed
 - M1: Formular mit den Feldern Name, Vorname, Telefonnummer, E-Mail, Teilnahme und Bild.
 - M2: Knopf „Eintragen“ fügt die Person als neue Zeile in die Tabelle ein.
 - M3: Name, Vorname, Telefonnummer, E-Mail und Teilnahme sind Pflichtfelder. Fehlt eine Angabe, wird nichts eingetragen und ein Hinweis erscheint.
-- M4: Nach jedem Eintrag wird die Tabelle alphabetisch nach Name (Familienname) sortiert.
+- M4: Standard-Sortierung: alphabetisch nach Name (Familienname). Andere Sortierungen siehe M21.
   - Umlaute werden richtig einsortiert (zum Beispiel „Müller“ bei „M“).
   - Groß- und Kleinschreibung spielt keine Rolle.
   - Bei gleichem Namen wird nach Vorname sortiert.
@@ -107,7 +108,8 @@ Die Nutzer brauchen keine Computerkenntnisse. Die Seite muss ohne Erklärung bed
   - Auswahl „Welche Einträge?“: Alle Einträge, nur Zusagen oder nur Absagen.
   - Die ausgegebene Liste enthält: Titel, Stand (Datum und Uhrzeit), Auswahl mit Anzahl, Zusammenfassung
     (nehmen teil / nicht teil / ohne Angabe / gesamt) und eine Tabelle mit Nr., Name, Vorname, Telefonnummer,
-    E-Mail und Teilnahme, sortiert wie die Liste. Bilder und Knöpfe erscheinen nicht.
+    E-Mail und Teilnahme, alphabetisch nach Name (unabhängig von der Sortierung der Tabelle, M21).
+    Bilder und Knöpfe erscheinen nicht.
   - **Sortierung beim Drucken und als PDF bei „Alle Einträge“:** nach Teilnahme, in drei Blöcken mit
     Zwischenüberschrift und Anzahl: „Nehmen teil“, dann „Nehmen nicht teil“, dann „Ohne Angabe zur Teilnahme“
     (nur wenn es solche Einträge gibt). Innerhalb eines Blocks alphabetisch nach Name, dann Vorname.
@@ -172,6 +174,23 @@ Die Nutzer brauchen keine Computerkenntnisse. Die Seite muss ohne Erklärung bed
     - **„Drucken“ und „Als PDF speichern“ sind ausgeblendet**, weil das auf Handys oft schlecht funktioniert.
       Der Bereich heißt dort „Liste versenden“ und hat nur „Per E-Mail senden“.
   - Am PC bleibt alles wie bisher.
+
+- M21: Die Tabelle lässt sich nach jeder Spalte sortieren:
+  - **Am PC:** Die Spaltennamen Name, Vorname, Telefonnummer, E-Mail, Teilnahme und Bild sind anklickbar.
+    Erster Klick: aufsteigend (▲), noch ein Klick auf dieselbe Spalte: absteigend (▼).
+    Die aktive Spalte ist blau mit Pfeil; die anderen zeigen ein blasses „↕“. Über der Tabelle steht ein kurzer Tipp dazu.
+  - **Auf dem Handy** (Karten-Ansicht ohne Spaltennamen): Auswahl „Sortieren nach“ über den Karten,
+    zum Beispiel „Name (A–Z)“, „Name (Z–A)“, „Telefonnummer (aufsteigend)“, „Teilnahme (Ja zuerst)“.
+  - So wird sortiert:
+    - Name, Vorname, E-Mail: alphabetisch (Umlaute richtig, Groß/klein egal), A–Z oder Z–A.
+    - Telefonnummer: Ziffer für Ziffer wie im Telefonbuch (Leerzeichen zählen nicht): 0170 … vor 0171 … vor 089 ….
+    - Teilnahme: „Ja zuerst“ (Ja, Nein) oder „Nein zuerst“ (Nein, Ja).
+    - Bild: „mit Bild zuerst“ oder „ohne Bild zuerst“.
+    - Leere Angaben (zum Beispiel fehlende Teilnahme oder Telefonnummer) stehen in beiden Richtungen am Ende.
+    - Bei Gleichstand wird nach Name und dann Vorname (A–Z) sortiert.
+  - Die gewählte Sortierung gilt auch nach dem Eintragen, Bearbeiten und Löschen, und der Browser merkt sie sich
+    (`localStorage`), auch nach dem Neuladen. Standard ist „Name (A–Z)“.
+  - Die Sortierung ändert nur die Anzeige. Druckliste, PDF und E-Mail bleiben sortiert wie in M18 beschrieben.
 
 ### Soll (wichtig, aber nicht zwingend für die erste Version)
 
@@ -446,3 +465,10 @@ Die App gilt als fertig, wenn alle folgenden Prüfungen klappen (in einem aktuel
 79. Am PC gibt es keinen Knopf „Foto aufnehmen“.
 80. Ich klicke am PC auf „Zur Handy-Ansicht wechseln“. Die Handy-Ansicht erscheint mit „(selbst gewählt)“,
     auch nach dem Neuladen der Seite. Mit „Zur PC-Ansicht wechseln“ ist alles wieder wie erkannt.
+81. Ich klicke am PC auf „Telefonnummer“. Die Zeilen sind nach Telefonnummer sortiert, beim Spaltennamen steht „▲“.
+    Ich klicke noch einmal: Die Reihenfolge dreht sich um, dort steht „▼“.
+82. Ich sortiere nach „Teilnahme“. Zuerst stehen alle „Ja“, dann alle „Nein“, Einträge ohne Angabe ganz am Ende.
+83. Ich sortiere nach „E-Mail (Z–A)“ und lade die Seite neu. Die Tabelle ist immer noch nach E-Mail Z–A sortiert.
+84. Ich sortiere nach „Vorname“ und trage eine neue Person ein. Sie erscheint an der richtigen Stelle nach Vorname.
+85. Auf dem Handy wähle ich bei „Sortieren nach“ „Telefonnummer (aufsteigend)“. Die Karten sind nach Telefonnummer sortiert.
+86. Die Druckliste ist unabhängig von der Sortierung der Tabelle nach Teilnahme und Name sortiert (M18).

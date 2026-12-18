@@ -79,6 +79,63 @@ function sortiereNachTeilnahme(liste) {
   });
 }
 
+// --- Tabelle nach einer Spalte sortieren ---
+
+// Die sortierbaren Spalten, mit Text für beide Richtungen (für die Auswahl auf dem Handy)
+const SORTIER_SPALTEN = {
+  name:      { titel: "Name",          auf: "A–Z",              ab: "Z–A" },
+  vorname:   { titel: "Vorname",       auf: "A–Z",              ab: "Z–A" },
+  telefon:   { titel: "Telefonnummer", auf: "aufsteigend",      ab: "absteigend" },
+  email:     { titel: "E-Mail",        auf: "A–Z",              ab: "Z–A" },
+  teilnahme: { titel: "Teilnahme",     auf: "Ja zuerst",        ab: "Nein zuerst" },
+  bild:      { titel: "Bild",          auf: "mit Bild zuerst",  ab: "ohne Bild zuerst" }
+};
+const STANDARD_SORTIERUNG = { spalte: "name", richtung: "auf" };
+
+// Vergleicht zwei Einträge nur nach einer Spalte
+function vergleicheSpalte(a, b, spalte) {
+  switch (spalte) {
+    case "telefon": {
+      // Ziffer für Ziffer wie im Telefonbuch (0170 … vor 0171 … vor 089 …), Leerzeichen zählen nicht
+      const x = (a.telefon || "").replace(/\D/g, "");
+      const y = (b.telefon || "").replace(/\D/g, "");
+      return x < y ? -1 : x > y ? 1 : 0;
+    }
+    case "teilnahme": {
+      // Ja, dann Nein; fehlende Angaben stehen in beiden Richtungen am Ende (siehe sortiereNach)
+      return TEILNAHME_REIHENFOLGE[a.teilnahme || ""] - TEILNAHME_REIHENFOLGE[b.teilnahme || ""];
+    }
+    case "bild":
+      return (a.bild ? 0 : 1) - (b.bild ? 0 : 1);
+    default:
+      return vergleicher.compare(a[spalte] || "", b[spalte] || "");
+  }
+}
+
+// Gibt eine neue, sortierte Liste zurück (die Original-Liste bleibt unverändert).
+// richtung: "auf" oder "ab". Bei Gleichstand: Name, dann Vorname (immer A–Z).
+// Leere Werte (z. B. fehlende Teilnahme) stehen immer am Ende.
+function sortiereNach(liste, spalte, richtung) {
+  const faktor = richtung === "ab" ? -1 : 1;
+  const leer = function (t) {
+    return spalte === "teilnahme" ? !t.teilnahme : (spalte !== "bild" && !(t[spalte] || "").trim());
+  };
+  return liste.slice().sort(function (a, b) {
+    const leerA = leer(a), leerB = leer(b);
+    if (leerA !== leerB) return leerA ? 1 : -1;
+    return faktor * vergleicheSpalte(a, b, spalte) ||
+           vergleicher.compare(a.name, b.name) ||
+           vergleicher.compare(a.vorname, b.vorname);
+  });
+}
+
+// Prüft eine gespeicherte Sortierung, z. B. { spalte: "email", richtung: "ab" }
+function gueltigeSortierung(wert) {
+  return wert && SORTIER_SPALTEN[wert.spalte] && (wert.richtung === "auf" || wert.richtung === "ab")
+    ? { spalte: wert.spalte, richtung: wert.richtung }
+    : { spalte: STANDARD_SORTIERUNG.spalte, richtung: STANDARD_SORTIERUNG.richtung };
+}
+
 function teilnahmeText(wert) {
   if (wert === "ja") return "Ja";
   if (wert === "nein") return "Nein";
@@ -751,6 +808,57 @@ function zeigeDoppelteWarnung() {
   box.hidden = false;
 }
 
+// --- Sortierung der Tabelle (Klick auf den Spaltennamen, auf dem Handy über die Auswahl) ---
+
+const SORTIER_SCHLUESSEL = "teilnehmerliste-sortierung"; // der Browser merkt sich die Wahl
+let sortierung = { spalte: STANDARD_SORTIERUNG.spalte, richtung: STANDARD_SORTIERUNG.richtung };
+
+function gespeicherteSortierung() {
+  try { return gueltigeSortierung(JSON.parse(localStorage.getItem(SORTIER_SCHLUESSEL))); }
+  catch (fehler) { return gueltigeSortierung(null); }
+}
+
+function setzeSortierung(spalte, richtung) {
+  sortierung = gueltigeSortierung({ spalte: spalte, richtung: richtung });
+  try { localStorage.setItem(SORTIER_SCHLUESSEL, JSON.stringify(sortierung)); } catch (fehler) { /* nicht wichtig */ }
+  zeigeTabelle();
+}
+
+// Klick auf einen Spaltennamen: neue Spalte = aufsteigend, gleiche Spalte = Richtung umdrehen
+function spalteGeklickt(spalte) {
+  const richtung = sortierung.spalte === spalte && sortierung.richtung === "auf" ? "ab" : "auf";
+  setzeSortierung(spalte, richtung);
+}
+
+// Füllt die Auswahl "Sortieren nach" (Handy) mit allen Spalten in beiden Richtungen
+function fuelleSortierAuswahl() {
+  const auswahl = el("sortier-auswahl");
+  Object.keys(SORTIER_SPALTEN).forEach(function (spalte) {
+    ["auf", "ab"].forEach(function (richtung) {
+      const option = document.createElement("option");
+      option.value = spalte + ":" + richtung;
+      option.textContent = SORTIER_SPALTEN[spalte].titel + " (" + SORTIER_SPALTEN[spalte][richtung] + ")";
+      auswahl.appendChild(option);
+    });
+  });
+}
+
+// Zeigt im Tabellenkopf, wonach sortiert ist (▲ aufsteigend, ▼ absteigend)
+function zeigeSortierKopf() {
+  document.querySelectorAll(".liste-tabelle th[data-spalte]").forEach(function (th) {
+    const aktiv = th.dataset.spalte === sortierung.spalte;
+    const auf = sortierung.richtung === "auf";
+    th.setAttribute("aria-sort", aktiv ? (auf ? "ascending" : "descending") : "none");
+    th.classList.toggle("sortiert", aktiv);
+    th.querySelector(".pfeil").textContent = aktiv ? (auf ? " ▲" : " ▼") : " ↕";
+    const info = SORTIER_SPALTEN[th.dataset.spalte];
+    th.querySelector("button").title = aktiv
+      ? "Sortiert nach " + info.titel + " (" + info[sortierung.richtung] + "). Klicken dreht die Reihenfolge um."
+      : "Nach " + info.titel + " sortieren";
+  });
+  el("sortier-auswahl").value = sortierung.spalte + ":" + sortierung.richtung;
+}
+
 const SPALTEN_NAMEN = { name: "Name", vorname: "Vorname", telefon: "Telefon", email: "E-Mail" };
 
 function zeigeTabelle() {
@@ -763,7 +871,8 @@ function zeigeTabelle() {
   // Wird gerade ein Eintrag bearbeitet, während Doppelte auftauchen: Bearbeiten beenden
   if (gibtDoppelte() && bearbeiteId !== null) bearbeitenBeenden();
 
-  teilnehmer.forEach(function (t) {
+  zeigeSortierKopf();
+  sortiereNach(teilnehmer, sortierung.spalte, sortierung.richtung).forEach(function (t) {
     const tr = document.createElement("tr");
     if (t.id === bearbeiteId) tr.className = "in-bearbeitung";
     const istDoppelt = doppelteIds.has(t.id);
@@ -1499,6 +1608,16 @@ function start() {
     zeigeTabelle();
     return;
   }
+  // Sortierung: gespeicherte Wahl übernehmen, Spaltennamen und Handy-Auswahl anschließen
+  sortierung = gespeicherteSortierung();
+  fuelleSortierAuswahl();
+  document.querySelectorAll(".sortier-knopf").forEach(function (knopf) {
+    knopf.addEventListener("click", function () { spalteGeklickt(knopf.dataset.spalte); });
+  });
+  el("sortier-auswahl").addEventListener("change", function () {
+    const teile = el("sortier-auswahl").value.split(":");
+    setzeSortierung(teile[0], teile[1]);
+  });
   datenbankLaden();
   // Kamera-Foto oder ausgesuchte Datei: es zählt immer das zuletzt gewählte
   el("bild-kamera").addEventListener("change", function () {
