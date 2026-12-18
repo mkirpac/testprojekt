@@ -127,6 +127,18 @@ function waehleAus(liste, auswahl) {
   return liste.slice();
 }
 
+// Reihenfolge der Blöcke beim Sortieren nach Teilnahme
+const TEILNAHME_REIHENFOLGE = { ja: 0, nein: 1, "": 2 };
+const TEILNAHME_UEBERSCHRIFT = { ja: "Nehmen teil", nein: "Nehmen nicht teil", "": "Ohne Angabe zur Teilnahme" };
+
+// Sortiert nach Teilnahme: zuerst Zusagen, dann Absagen, dann ohne Angabe.
+// Innerhalb eines Blocks bleibt die bisherige (alphabetische) Reihenfolge erhalten.
+function sortiereNachTeilnahme(liste) {
+  return liste.slice().sort(function (a, b) {
+    return TEILNAHME_REIHENFOLGE[a.teilnahme || ""] - TEILNAHME_REIHENFOLGE[b.teilnahme || ""];
+  });
+}
+
 function teilnahmeText(wert) {
   if (wert === "ja") return "Ja";
   if (wert === "nein") return "Nein";
@@ -721,6 +733,17 @@ function fuelleDruckbereich(auswahl, liste) {
   bereich.appendChild(neu("p", "Auswahl: " + AUSWAHL_TEXTE[auswahl] + " (" + liste.length + ")", "druck-info"));
   bereich.appendChild(neu("p", zusammenfassungText(liste), "druck-info"));
 
+  // Bei "Alle Einträge": nach Teilnahme sortieren, mit Zwischenüberschrift für jeden Block
+  const nachTeilnahme = auswahl === "alle";
+  if (nachTeilnahme) {
+    liste = sortiereNachTeilnahme(liste);
+    bereich.appendChild(neu("p",
+      "Sortierung: nach Teilnahme (zuerst Zusagen, dann Absagen), innerhalb davon alphabetisch nach Name.",
+      "druck-info"));
+  }
+  const anzahlJeBlock = zaehleTeilnahme(liste);
+  const blockAnzahl = { ja: anzahlJeBlock.ja, nein: anzahlJeBlock.nein, "": anzahlJeBlock.offen };
+
   const tabelle = neu("table");
   const kopf = neu("tr");
   ["Nr.", "Name", "Vorname", "Telefonnummer", "E-Mail", "Teilnahme"].forEach(function (titel) {
@@ -731,7 +754,17 @@ function fuelleDruckbereich(auswahl, liste) {
   tabelle.appendChild(thead);
 
   const tbody = neu("tbody");
+  let letzterBlock = null;
   liste.forEach(function (t, i) {
+    const block = t.teilnahme || "";
+    if (nachTeilnahme && block !== letzterBlock) {
+      const zwischen = neu("tr", undefined, "block-zeile");
+      const zelle = neu("td", TEILNAHME_UEBERSCHRIFT[block] + " (" + blockAnzahl[block] + ")");
+      zelle.colSpan = 6;
+      zwischen.appendChild(zelle);
+      tbody.appendChild(zwischen);
+      letzterBlock = block;
+    }
     const tr = neu("tr");
     tr.appendChild(neu("td", String(i + 1), "nr"));
     [t.name, t.vorname, t.telefon, t.email, teilnahmeText(t.teilnahme)].forEach(function (wert) {

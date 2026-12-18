@@ -106,6 +106,10 @@ Die Nutzer brauchen keine Computerkenntnisse. Die Seite muss ohne Erklärung bed
   - Die ausgegebene Liste enthält: Titel, Stand (Datum und Uhrzeit), Auswahl mit Anzahl, Zusammenfassung
     (nehmen teil / nicht teil / ohne Angabe / gesamt) und eine Tabelle mit Nr., Name, Vorname, Telefonnummer,
     E-Mail und Teilnahme, sortiert wie die Liste. Bilder und Knöpfe erscheinen nicht.
+  - **Sortierung beim Drucken und als PDF bei „Alle Einträge“:** nach Teilnahme, in drei Blöcken mit
+    Zwischenüberschrift und Anzahl: „Nehmen teil“, dann „Nehmen nicht teil“, dann „Ohne Angabe zur Teilnahme“
+    (nur wenn es solche Einträge gibt). Innerhalb eines Blocks alphabetisch nach Name, dann Vorname.
+    Die Nummerierung läuft über alle Blöcke durch. Die E-Mail bleibt alphabetisch sortiert.
   - **Drucken:** öffnet das Druckfenster des Browsers mit einer eigenen Druckansicht
     (weißes Papier, schwarze Schrift, Rahmenlinien, Titelzeile auf jeder Seite wiederholt).
   - **Als PDF speichern:** öffnet ebenfalls das Druckfenster; ein Hinweis erklärt, dass man dort
@@ -342,3 +346,5 @@ Die App gilt als fertig, wenn alle folgenden Prüfungen klappen (in Chrome oder 
 60. Ich klicke bei mehr als etwa 13 Einträgen auf „Per E-Mail senden“. Eine Meldung erklärt, dass die Liste in der
     Zwischenablage liegt; in der neuen E-Mail lässt sie sich mit Strg + V einfügen.
 61. Es gibt noch keine Einträge. Die Knöpfe „Drucken“, „Als PDF speichern“ und „Per E-Mail senden“ sind gesperrt.
+62. Ich drucke „Alle Einträge“. Zuerst steht der Block „Nehmen teil“, dann „Nehmen nicht teil“, dann (falls vorhanden)
+    „Ohne Angabe zur Teilnahme“, jeweils mit Anzahl. Innerhalb jedes Blocks ist alphabetisch nach Name sortiert.

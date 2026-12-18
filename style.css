@@ -757,6 +757,18 @@ select {
     text-align: right;
     width: 1%;
   }
+
+  /* Zwischenüberschrift für jeden Teilnahme-Block (Zusagen, Absagen, ohne Angabe) */
+  #druckbereich tr.block-zeile td {
+    background: #dddddd;
+    font-weight: bold;
+    padding-top: 7px;
+  }
+
+  /* Zwischenüberschrift nicht allein unten auf einer Seite stehen lassen */
+  #druckbereich tr.block-zeile {
+    break-after: avoid;
+  }
 }
 
 /* --- Kleinere Bildschirme --- */
