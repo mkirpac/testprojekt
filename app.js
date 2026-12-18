@@ -1,27 +1,21 @@
 "use strict";
 
 // ============================================================
-// --- Datei-Format, Sortierung und Prüfungen (reine Hilfsfunktionen) ---
+// --- Datenbank-Format, Sortierung und Prüfungen (reine Hilfsfunktionen) ---
 // ============================================================
 
-// Die Teilnehmer werden in liste.txt gespeichert: eine Zeile pro Person, Felder mit Semikolon getrennt
-const DATEINAME = "liste.txt";
-const ALTER_DATEINAME = "liste.csv"; // frühere Datei, wird beim ersten Öffnen übernommen
+// Alle Einträge und Bilder liegen in der IndexedDB-Datenbank des Browsers.
+const DB_NAME = "teilnehmerliste";
+const DB_VERSION = 1;
+const SPEICHER_TEILNEHMER = "teilnehmer"; // ein Datensatz pro Person (Schlüssel: id)
+const SPEICHER_BILDER = "bilder";         // Bilddateien (Schlüssel: Pfad wie "Bilder/Mueller_Anna_123.jpg")
 
-const TITELZEILE = ["Name", "Vorname", "Telefonnummer", "E-Mail", "Teilnahme", "Bild"];
+// Datenbank-Datei zum Hoch- und Herunterladen (JSON mit allen Einträgen und Bildern)
+const DATENBANK_FORMAT = "teilnehmerliste-datenbank";
+const DATENBANK_VERSION = 1;
+const JPG_DATA_PRAEFIX = "data:image/jpeg;base64,";
 
-// Welche Spalte in liste.txt zu welchem Feld gehört (erkannt an der Titelzeile)
-const SPALTEN_FELDER = {
-  "name": "name",
-  "vorname": "vorname",
-  "telefonnummer": "telefon",
-  "e-mail": "email",
-  "teilnahme": "teilnahme",
-  "bild": "bild"
-};
-// Reihenfolge für ganz alte Dateien ohne Titelzeile
-const ALTE_REIHENFOLGE = ["name", "vorname", "telefon", "email", "bild"];
-const TRENNZEICHEN = ";";
+// Bilder bekommen einen Pfad wie "Bilder/Mueller_Anna_123.jpg" (nur ein Name in der Datenbank)
 const BILDER_ORDNER = "Bilder";
 const MAX_BILD_BYTES = 2 * 1024 * 1024; // 2 MB
 
@@ -33,60 +27,6 @@ function sortiere(liste) {
   liste.sort(function (a, b) {
     return vergleicher.compare(a.name, b.name) ||
            vergleicher.compare(a.vorname, b.vorname);
-  });
-}
-
-// Setzt ein Feld in Anführungszeichen, wenn nötig
-function csvFeld(wert) {
-  if (/[";\r\n]/.test(wert)) {
-    return '"' + wert.replace(/"/g, '""') + '"';
-  }
-  return wert;
-}
-
-// Macht aus der Teilnehmerliste den Text für liste.txt
-function alsCsv(liste) {
-  const zeilen = [TITELZEILE];
-  liste.forEach(function (t) {
-    zeilen.push([t.name, t.vorname, t.telefon, t.email, t.teilnahme || "", t.bild || ""]);
-  });
-  return zeilen.map(function (z) {
-    return z.map(csvFeld).join(TRENNZEICHEN);
-  }).join("\r\n") + "\r\n";
-}
-
-// Liest den Text aus liste.txt und macht daraus eine Liste von Zeilen
-function csvZeilen(text) {
-  text = text.replace(/^\uFEFF/, ""); // unsichtbares BOM-Zeichen entfernen
-  const zeilen = [];
-  let zeile = [];
-  let feld = "";
-  let inAnfuehrung = false;
-
-  for (let i = 0; i < text.length; i++) {
-    const z = text[i];
-    if (inAnfuehrung) {
-      if (z === '"' && text[i + 1] === '"') { feld += '"'; i++; }
-      else if (z === '"') { inAnfuehrung = false; }
-      else { feld += z; }
-    } else if (z === '"') {
-      inAnfuehrung = true;
-    } else if (z === TRENNZEICHEN) {
-      zeile.push(feld); feld = "";
-    } else if (z === "\n" || z === "\r") {
-      if (z === "\r" && text[i + 1] === "\n") i++;
-      zeile.push(feld); zeilen.push(zeile);
-      zeile = []; feld = "";
-    } else {
-      feld += z;
-    }
-  }
-  if (feld !== "" || zeile.length > 0) {
-    zeile.push(feld); zeilen.push(zeile);
-  }
-  // Leere Zeilen weglassen
-  return zeilen.filter(function (z) {
-    return z.some(function (f) { return f.trim() !== ""; });
   });
 }
 
@@ -182,30 +122,112 @@ function mailtoAdresse(betreff, text) {
   return "mailto:?subject=" + encodeURIComponent(betreff) + "&body=" + encodeURIComponent(text);
 }
 
-// Macht aus dem Text von liste.txt eine Teilnehmerliste.
-// Die Spalten werden an der Titelzeile erkannt. Deshalb funktionieren auch
-// alte Dateien ohne die Spalten "Teilnahme" oder "Bild".
-function ausCsv(text) {
-  const zeilen = csvZeilen(text);
-  let reihenfolge = ALTE_REIHENFOLGE;
-  // Titelzeile erkennen: enthält irgendwo "Name" und "Vorname" (auch wenn die Spalten umsortiert wurden)
-  const ersteZeile = zeilen.length > 0
-    ? zeilen[0].map(function (spalte) { return spalte.trim().toLowerCase(); })
-    : [];
-  if (ersteZeile.indexOf("name") !== -1 && ersteZeile.indexOf("vorname") !== -1) {
-    zeilen.shift();
-    reihenfolge = ersteZeile.map(function (spalte) {
-      return SPALTEN_FELDER[spalte] || null; // unbekannte Spalten ignorieren
-    });
-  }
-  return zeilen.map(function (z) {
-    const t = { name: "", vorname: "", telefon: "", email: "", teilnahme: "", bild: "" };
-    reihenfolge.forEach(function (feld, i) {
-      if (feld) t[feld] = (z[i] || "").trim();
-    });
-    t.teilnahme = teilnahmeWert(t.teilnahme);
-    return t;
+// --- Datenbank-Datei (JSON) ---
+
+// Wie viele Bytes stecken in einem Base64-Text?
+function base64Bytes(b64) {
+  const ende = b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0;
+  return Math.floor(b64.length * 3 / 4) - ende;
+}
+
+// Baut den Inhalt der Datenbank-Datei.
+// bilder: { "Bilder/x.jpg": "<Base64-Text des JPG>" }. Einträge, deren Bild fehlt, werden ohne Bild gespeichert.
+function datenbankObjekt(liste, bilder, datum) {
+  const enthalteneBilder = {};
+  const eintraege = liste.map(function (t) {
+    const hatBild = !!(t.bild && bilder[t.bild]);
+    if (hatBild) enthalteneBilder[t.bild] = JPG_DATA_PRAEFIX + bilder[t.bild];
+    return {
+      name: t.name, vorname: t.vorname, telefon: t.telefon, email: t.email,
+      teilnahme: t.teilnahme || "", bild: hatBild ? t.bild : ""
+    };
   });
+  return {
+    format: DATENBANK_FORMAT,
+    version: DATENBANK_VERSION,
+    erstellt: datum.toISOString(),
+    anzahl: eintraege.length,
+    teilnehmer: eintraege,
+    bilder: enthalteneBilder
+  };
+}
+
+// Liest den Text einer Datenbank-Datei. Ergebnis: { teilnehmer, bilder: { pfad: Base64 }, ohneBild }.
+// ohneBild zählt Einträge, deren Bild fehlte oder ungültig war (sie werden ohne Bild übernommen).
+// Wirft einen Fehler mit verständlicher Meldung, wenn die Datei nicht passt.
+function ausDatenbank(text) {
+  let daten;
+  try {
+    daten = JSON.parse(String(text).replace(/^\uFEFF/, ""));
+  } catch (fehler) {
+    throw new Error("Die Datei ist keine gültige Datenbank-Datei (kein JSON-Format).");
+  }
+  if (!daten || daten.format !== DATENBANK_FORMAT || !Array.isArray(daten.teilnehmer)) {
+    throw new Error("Die Datei ist keine Datenbank der Teilnehmerliste.");
+  }
+  if (typeof daten.version !== "number" || daten.version > DATENBANK_VERSION) {
+    throw new Error("Die Datenbank-Datei stammt aus einer neueren Version der App und kann nicht gelesen werden.");
+  }
+  const quellBilder = daten.bilder && typeof daten.bilder === "object" ? daten.bilder : {};
+  const alsText = function (wert) { return typeof wert === "string" || typeof wert === "number" ? String(wert).trim() : ""; };
+  const bilder = {};
+  let ohneBild = 0;
+
+  const teilnehmer = daten.teilnehmer
+    .filter(function (e) { return e && typeof e === "object"; })
+    .map(function (e) {
+      const t = {
+        name: alsText(e.name), vorname: alsText(e.vorname), telefon: alsText(e.telefon), email: alsText(e.email),
+        teilnahme: teilnahmeWert(alsText(e.teilnahme)), bild: ""
+      };
+      const pfad = alsText(e.bild);
+      if (pfad) {
+        const dataUrl = quellBilder[pfad];
+        const b64 = typeof dataUrl === "string" && dataUrl.indexOf(JPG_DATA_PRAEFIX) === 0
+          ? dataUrl.slice(JPG_DATA_PRAEFIX.length) : "";
+        // gültiger Pfad, echtes JPG (beginnt mit FF D8 FF = "/9j/"), höchstens 2 MB
+        if (bildNameAusPfad(pfad) && /^\/9j\/[A-Za-z0-9+\/]*={0,2}$/.test(b64) && base64Bytes(b64) <= MAX_BILD_BYTES) {
+          t.bild = pfad;
+          bilder[pfad] = b64;
+        } else {
+          ohneBild++;
+        }
+      }
+      return t;
+    })
+    .filter(function (t) { return t.name || t.vorname || t.telefon || t.email; });
+
+  return { teilnehmer: teilnehmer, bilder: bilder, ohneBild: ohneBild };
+}
+
+// Vorgeschlagener Dateiname, z. B. teilnehmer-datenbank_2026-12-18.json
+function datenbankDateiname(datum) {
+  const zwei = function (n) { return String(n).padStart(2, "0"); };
+  return "teilnehmer-datenbank_" + datum.getFullYear() + "-" + zwei(datum.getMonth() + 1) + "-" +
+    zwei(datum.getDate()) + ".json";
+}
+
+// --- Handy oder PC? ---
+
+// Erkennt das Gerät aus mehreren Hinweisen. Ergebnis: "handy" oder "pc".
+// Tablets gelten als PC, weil dort genug Platz für die Tabelle ist.
+// info = {
+//   mobil:        navigator.userAgentData.mobile (true/false) oder undefined, wenn der Browser es nicht kennt
+//   kennung:      navigator.userAgent (Text)
+//   nurFinger:    true, wenn das Gerät nur mit dem Finger bedient wird (keine Maus)
+//   kurzeSeite:   kürzere Seite des Bildschirms in Pixeln
+// }
+function erkenneGeraet(info) {
+  // 1. Am zuverlässigsten: Der Browser sagt selbst, ob er ein Handy ist (Chrome, Edge, Samsung Internet)
+  if (info.mobil === true) return "handy";
+  const kennung = info.kennung || "";
+  // 2. Bekannte Handy-Kennungen. "Android" ohne "Mobile" ist ein Tablet.
+  if (/iPhone|iPod|Windows Phone|Android.*Mobile|Mobile.*Firefox|Opera Mini|IEMobile/i.test(kennung)) return "handy";
+  if (/iPad|Android/i.test(kennung)) return "pc";
+  if (info.mobil === false) return "pc";
+  // 3. Sonst: nur Finger-Bedienung und kleiner Bildschirm = Handy
+  if (info.nurFinger && info.kurzeSeite > 0 && info.kurzeSeite <= 600) return "handy";
+  return "pc";
 }
 
 // Prüft, ob eine E-Mail-Adresse ein gültiges Format hat, z. B. anna.mueller@example.de
@@ -412,8 +434,7 @@ function bildNameAusPfad(pfad) {
 
 let teilnehmer = [];       // Alle Einträge
 let naechsteId = 1;        // Jeder Eintrag bekommt eine Nummer, damit man ihn wiederfindet
-let ordner = null;         // Der gewählte Ordner
-let bilderOrdner = null;   // Der Unterordner "Bilder"
+let db = null;             // Die geöffnete IndexedDB-Datenbank
 let bearbeiteId = null;    // Nummer des Eintrags, der gerade bearbeitet wird
 let beschaeftigt = false;  // true, während gespeichert wird
 let speicherKette = Promise.resolve(); // Speichervorgänge laufen nacheinander
@@ -430,117 +451,134 @@ function mitIds(liste) {
   });
 }
 
-// --- Ordner öffnen, Dateien lesen und schreiben ---
+// --- IndexedDB: Datenbank im Browser ---
 
-async function ordnerOeffnen() {
-  let gewaehlt;
+// Macht aus einer IndexedDB-Anfrage ein Promise
+function anfrage(req) {
+  return new Promise(function (fertig, fehler) {
+    req.onsuccess = function () { fertig(req.result); };
+    req.onerror = function () { fehler(req.error); };
+  });
+}
+
+// Führt Änderungen in einer Transaktion aus. Das Promise ist erst erfüllt,
+// wenn alles sicher gespeichert ist (oder es wird nichts gespeichert).
+function transaktion(speicher, modus, arbeit) {
+  return new Promise(function (fertig, fehler) {
+    const tx = db.transaction(speicher, modus);
+    let ergebnis;
+    tx.oncomplete = function () { fertig(ergebnis); };
+    tx.onerror = function () { fehler(tx.error); };
+    tx.onabort = function () { fehler(tx.error || new Error("Speichern abgebrochen")); };
+    ergebnis = arbeit(tx);
+  });
+}
+
+function oeffneDatenbank() {
+  return new Promise(function (fertig, fehler) {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = function () {
+      const neu = req.result;
+      if (!neu.objectStoreNames.contains(SPEICHER_TEILNEHMER)) {
+        neu.createObjectStore(SPEICHER_TEILNEHMER, { keyPath: "id" });
+      }
+      if (!neu.objectStoreNames.contains(SPEICHER_BILDER)) {
+        neu.createObjectStore(SPEICHER_BILDER);
+      }
+    };
+    req.onsuccess = function () { fertig(req.result); };
+    req.onerror = function () { fehler(req.error); };
+    req.onblocked = function () {
+      fehler(new Error("Die Datenbank ist in einem anderen Fenster blockiert. Bitte andere Fenster mit der App schließen."));
+    };
+  });
+}
+
+// Öffnet beim Start die Datenbank und lädt alle Einträge
+async function datenbankLaden() {
   try {
-    gewaehlt = await window.showDirectoryPicker({ mode: "readwrite" });
-  } catch (fehler) {
-    if (fehler.name === "AbortError") return; // Nutzer hat abgebrochen
-    zeigeDateiStatus("Dieser Ordner kann nicht geöffnet werden. Bitte einen anderen wählen, " +
-      "zum Beispiel einen Unterordner wie den Projektordner. (" + fehler.message + ")", false);
-    return;
-  }
+    db = await oeffneDatenbank();
+    // Bittet den Browser, die Daten nicht von selbst zu löschen, wenn der Speicher knapp wird
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 
-  try {
-    const bilder = await gewaehlt.getDirectoryHandle(BILDER_ORDNER, { create: true });
-
-    // liste.txt lesen. Gibt es sie noch nicht, die Einträge einmalig aus der alten liste.csv übernehmen.
-    // Gibt es keine von beiden, wird liste.txt beim ersten Eintrag angelegt.
-    let text = await leseDatei(gewaehlt, DATEINAME);
-    let uebernommen = false;
-    if (text === null) {
-      text = await leseDatei(gewaehlt, ALTER_DATEINAME);
-      uebernommen = text !== null;
-    }
-
-    bildAdressenLeeren();
-    ordner = gewaehlt;
-    bilderOrdner = bilder;
-    teilnehmer = mitIds(ausCsv(text || ""));
+    const geladen = await transaktion(SPEICHER_TEILNEHMER, "readonly", function (tx) {
+      return anfrage(tx.objectStore(SPEICHER_TEILNEHMER).getAll());
+    });
+    teilnehmer = geladen.map(function (t) {
+      return {
+        id: t.id, name: t.name || "", vorname: t.vorname || "", telefon: t.telefon || "",
+        email: t.email || "", teilnahme: teilnahmeWert(t.teilnahme), bild: t.bild || ""
+      };
+    });
+    naechsteId = teilnehmer.reduce(function (max, t) { return Math.max(max, t.id); }, 0) + 1;
     sortiere(teilnehmer);
     bearbeitenBeenden();
-    formularFreigeben();
-
-    let uebernahmeText = "";
-    if (uebernommen) {
-      const gespeichert = await speichere();
-      if (!gespeichert) return; // Fehlermeldung zeigt speichere() schon an
-      uebernahmeText = " Die Einträge wurden aus " + ALTER_DATEINAME + " in " + DATEINAME +
-        " übernommen. " + ALTER_DATEINAME + " wird nicht mehr verwendet und kann gelöscht werden.";
-    }
-    // Einträge mit fehlenden oder fehlerhaften Angaben zählen (z. B. aus älteren Listen)
-    const fehlerhaft = teilnehmer.filter(function (t) { return pruefe(t).length > 0; }).length;
-    const verbunden = "Verbunden mit Ordner „" + gewaehlt.name + "“ (" + teilnehmer.length +
-      (teilnehmer.length === 1 ? " Eintrag" : " Einträge") + " geladen).";
-    if (fehlerhaft > 0) {
-      zeigeDateiStatus(verbunden + " Achtung: " + fehlerhaft +
-        (fehlerhaft === 1 ? " Eintrag hat" : " Einträge haben") +
-        " fehlende oder fehlerhafte Angaben. Sie sind rot markiert; fährt man mit der Maus darüber, steht dort der Grund." +
-        " Bitte über „Bearbeiten“ korrigieren." + uebernahmeText, false);
-    } else {
-      zeigeDateiStatus(verbunden + " Jede Änderung wird automatisch gespeichert." + uebernahmeText, true);
-    }
+    zeigeStatusNachLaden((teilnehmer.length === 1 ? "1 Eintrag" : teilnehmer.length + " Einträge") +
+      " aus der Datenbank im Browser geladen.", "");
     zeigeTabelle();
-    el("name").focus();
   } catch (fehler) {
-    zeigeDateiStatus("Der Ordner konnte nicht gelesen werden: " + fehler.message, false);
+    db = null;
+    zeigeDateiStatus("Die Datenbank im Browser konnte nicht geöffnet werden: " + fehler.message +
+      " (Im privaten Fenster oder bei gesperrten Website-Daten speichern manche Browser nichts.)", false);
+    zeigeTabelle();
   }
 }
 
-// Liest eine Datei aus dem Ordner. Gibt null zurück, wenn es sie nicht gibt.
-async function leseDatei(ordnerHandle, name) {
-  try {
-    const handle = await ordnerHandle.getFileHandle(name);
-    return await (await handle.getFile()).text();
-  } catch (fehler) {
-    if (fehler.name === "NotFoundError") return null;
-    throw fehler;
+// Meldung nach dem Laden oder Hochladen, mit Hinweis auf fehlerhafte Einträge
+function zeigeStatusNachLaden(text, zusatz) {
+  const fehlerhaft = teilnehmer.filter(function (t) { return pruefe(t).length > 0; }).length;
+  if (fehlerhaft > 0) {
+    zeigeDateiStatus(text + " Achtung: " + fehlerhaft +
+      (fehlerhaft === 1 ? " Eintrag hat" : " Einträge haben") +
+      " fehlende oder fehlerhafte Angaben. Sie sind rot markiert; fährt man mit der Maus darüber, steht dort der Grund." +
+      " Bitte über „Bearbeiten“ korrigieren." + zusatz, false);
+  } else {
+    zeigeDateiStatus(text + " Jede Änderung wird automatisch gespeichert." + zusatz, true);
   }
 }
 
-// Schreibt die ganze Liste in liste.txt. Mehrere Aufrufe laufen nacheinander.
+// Speichert die ganze Liste in der Datenbank. Mehrere Aufrufe laufen nacheinander.
 // Gibt true zurück, wenn das Speichern geklappt hat.
 function speichere() {
-  const ziel = ordner;
-  const inhalt = "\uFEFF" + alsCsv(teilnehmer);
+  const kopie = teilnehmer.map(function (t) {
+    return { id: t.id, name: t.name, vorname: t.vorname, telefon: t.telefon,
+             email: t.email, teilnahme: t.teilnahme || "", bild: t.bild || "" };
+  });
   speicherKette = speicherKette.then(async function () {
-    const dateiHandle = await ziel.getFileHandle(DATEINAME, { create: true });
-    const schreiber = await dateiHandle.createWritable();
-    await schreiber.write(inhalt);
-    await schreiber.close();
-    zeigeDateiStatus("Gespeichert in " + DATEINAME + " (" + new Date().toLocaleTimeString("de-DE") + ").", true);
+    await transaktion(SPEICHER_TEILNEHMER, "readwrite", function (tx) {
+      const speicher = tx.objectStore(SPEICHER_TEILNEHMER);
+      speicher.clear();
+      kopie.forEach(function (t) { speicher.put(t); });
+    });
+    zeigeDateiStatus("Gespeichert in der Datenbank im Browser (" + new Date().toLocaleTimeString("de-DE") + ").", true);
     return true;
   }).catch(function (fehler) {
-    zeigeDateiStatus(
-      "Speichern fehlgeschlagen! Ist " + DATEINAME + " vielleicht in einem anderen Programm geöffnet? " +
-      "Bitte das Programm schließen und die Änderung wiederholen. (" + fehler.message + ")", false);
+    zeigeDateiStatus("Speichern fehlgeschlagen! Ist der Speicher des Browsers voll? " +
+      "Bitte die Änderung wiederholen. (" + fehler.message + ")", false);
     return false;
   });
   return speicherKette;
 }
 
-// Speichert ein Bild im Ordner Bilder und gibt den Pfad zurück, z. B. "Bilder/Mueller_Anna_123.jpg"
+// Speichert ein Bild in der Datenbank und gibt den Pfad zurück, z. B. "Bilder/Mueller_Anna_123.jpg"
 async function schreibeBild(datei, daten, zusatz) {
-  const name = bildDateiname(daten.name, daten.vorname, Date.now(), zusatz);
-  const handle = await bilderOrdner.getFileHandle(name, { create: true });
-  const schreiber = await handle.createWritable();
-  await schreiber.write(datei);
-  await schreiber.close();
-  return BILDER_ORDNER + "/" + name;
+  const pfad = BILDER_ORDNER + "/" + bildDateiname(daten.name, daten.vorname, Date.now(), zusatz);
+  const blob = new Blob([await datei.arrayBuffer()], { type: "image/jpeg" });
+  await transaktion(SPEICHER_BILDER, "readwrite", function (tx) {
+    tx.objectStore(SPEICHER_BILDER).put(blob, pfad);
+  });
+  return pfad;
 }
 
-// Löscht eine Bilddatei. Fehler werden nur gemeldet, nicht weitergegeben.
+// Löscht ein Bild aus der Datenbank. Fehler werden nur gemeldet, nicht weitergegeben.
 async function loescheBild(pfad) {
-  const name = bildNameAusPfad(pfad);
-  if (!name) return;
+  if (!pfad) return;
   try {
-    await bilderOrdner.removeEntry(name);
+    await transaktion(SPEICHER_BILDER, "readwrite", function (tx) {
+      tx.objectStore(SPEICHER_BILDER).delete(pfad);
+    });
   } catch (fehler) {
-    if (fehler.name !== "NotFoundError") {
-      zeigeDateiStatus("Das alte Bild " + pfad + " konnte nicht gelöscht werden. (" + fehler.message + ")", false);
-    }
+    zeigeDateiStatus("Das alte Bild " + pfad + " konnte nicht gelöscht werden. (" + fehler.message + ")", false);
   }
   const adresse = bildAdressen.get(pfad);
   if (adresse) {
@@ -549,24 +587,128 @@ async function loescheBild(pfad) {
   }
 }
 
+// Holt ein Bild aus der Datenbank (oder null, wenn es fehlt)
+async function leseBild(pfad) {
+  const blob = await transaktion(SPEICHER_BILDER, "readonly", function (tx) {
+    return anfrage(tx.objectStore(SPEICHER_BILDER).get(pfad));
+  });
+  return blob || null;
+}
+
 // Liefert eine Adresse, unter der der Browser das Bild anzeigen kann
 async function bildAdresse(pfad) {
   if (bildAdressen.has(pfad)) return bildAdressen.get(pfad);
-  const name = bildNameAusPfad(pfad);
-  if (!name) return null;
   try {
-    const datei = await (await bilderOrdner.getFileHandle(name)).getFile();
-    const adresse = URL.createObjectURL(datei);
+    const blob = await leseBild(pfad);
+    if (!blob) return null; // Bild fehlt in der Datenbank
+    const adresse = URL.createObjectURL(blob);
     bildAdressen.set(pfad, adresse);
     return adresse;
   } catch (fehler) {
-    return null; // Bild fehlt im Ordner
+    return null;
   }
 }
 
 function bildAdressenLeeren() {
   bildAdressen.forEach(function (adresse) { URL.revokeObjectURL(adresse); });
   bildAdressen.clear();
+}
+
+// --- Datenbank-Datei hoch- und herunterladen ---
+
+function blobAlsBase64(blob) {
+  return new Promise(function (fertig, fehler) {
+    const leser = new FileReader();
+    leser.onload = function () { fertig(String(leser.result).split(",")[1] || ""); };
+    leser.onerror = function () { fehler(leser.error); };
+    leser.readAsDataURL(blob);
+  });
+}
+
+function blobAusBase64(b64) {
+  const roh = atob(b64);
+  const bytes = new Uint8Array(roh.length);
+  for (let i = 0; i < roh.length; i++) bytes[i] = roh.charCodeAt(i);
+  return new Blob([bytes], { type: "image/jpeg" });
+}
+
+// Lädt alle Einträge und Bilder als eine JSON-Datei herunter (Sicherung oder für ein anderes Gerät)
+async function datenbankHerunterladen() {
+  if (!db || beschaeftigt) return;
+  try {
+    await speicherKette; // erst fertig speichern
+    const bilder = {};
+    for (const t of teilnehmer) {
+      if (t.bild && !bilder[t.bild]) {
+        const blob = await leseBild(t.bild);
+        if (blob) bilder[t.bild] = await blobAlsBase64(blob);
+      }
+    }
+    const jetzt = new Date();
+    const inhalt = JSON.stringify(datenbankObjekt(teilnehmer, bilder, jetzt), null, 1);
+    const adresse = URL.createObjectURL(new Blob([inhalt], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = adresse;
+    link.download = datenbankDateiname(jetzt);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(adresse); }, 60000);
+    zeigeDateiStatus("Datenbank-Datei „" + link.download + "“ heruntergeladen (" +
+      (teilnehmer.length === 1 ? "1 Eintrag" : teilnehmer.length + " Einträge") + ", " +
+      Object.keys(bilder).length + " Bilder). Sie liegt im Download-Ordner.", true);
+  } catch (fehler) {
+    zeigeDateiStatus("Die Datenbank-Datei konnte nicht erstellt werden: " + fehler.message, false);
+  }
+}
+
+// Lädt eine Datenbank-Datei hoch. Sie ersetzt alle Einträge und Bilder im Browser.
+async function datenbankHochladen(datei) {
+  if (!db || beschaeftigt || !datei) return;
+  let neu;
+  try {
+    neu = ausDatenbank(await datei.text());
+  } catch (fehler) {
+    zeigeDateiStatus("„" + datei.name + "“ konnte nicht hochgeladen werden: " + fehler.message, false);
+    return;
+  }
+  const anzahlBilder = Object.keys(neu.bilder).length;
+  if (teilnehmer.length > 0 && !confirm(
+    "„" + datei.name + "“ enthält " + neu.teilnehmer.length + " Einträge und " + anzahlBilder + " Bilder.\n\n" +
+    "Sie ersetzt ALLE " + teilnehmer.length + " Einträge, die jetzt im Browser gespeichert sind.\n" +
+    "Tipp: Vorher mit „Datenbank herunterladen“ eine Sicherung machen.\n\nJetzt ersetzen?")) {
+    return;
+  }
+
+  beschaeftigt = true;
+  formularFreigeben();
+  try {
+    await speicherKette;
+    const liste = mitIds(neu.teilnehmer);
+    await transaktion([SPEICHER_TEILNEHMER, SPEICHER_BILDER], "readwrite", function (tx) {
+      const tSpeicher = tx.objectStore(SPEICHER_TEILNEHMER);
+      const bSpeicher = tx.objectStore(SPEICHER_BILDER);
+      tSpeicher.clear();
+      bSpeicher.clear();
+      Object.keys(neu.bilder).forEach(function (pfad) { bSpeicher.put(blobAusBase64(neu.bilder[pfad]), pfad); });
+      liste.forEach(function (t) { tSpeicher.put(t); });
+    });
+    bildAdressenLeeren();
+    teilnehmer = liste;
+    sortiere(teilnehmer);
+    bearbeitenBeenden();
+    zeigeStatusNachLaden("„" + datei.name + "“ hochgeladen: " +
+      (teilnehmer.length === 1 ? "1 Eintrag" : teilnehmer.length + " Einträge") + " und " + anzahlBilder + " Bilder.",
+      neu.ohneBild > 0
+        ? " Bei " + neu.ohneBild + (neu.ohneBild === 1 ? " Eintrag fehlte das Bild oder es war ungültig;" : " Einträgen fehlte das Bild oder es war ungültig;") +
+          " sie wurden ohne Bild übernommen."
+        : "");
+  } catch (fehler) {
+    zeigeDateiStatus("Hochladen fehlgeschlagen, die bisherigen Daten sind unverändert. (" + fehler.message + ")", false);
+  } finally {
+    beschaeftigt = false;
+    zeigeTabelle();
+  }
 }
 
 function zeigeDateiStatus(text, ok) {
@@ -587,7 +729,9 @@ function gibtDoppelte() {
 
 // Schaltet das Formular ein oder aus, je nachdem, ob gerade gearbeitet werden darf
 function formularFreigeben() {
-  el("eingabe").disabled = !ordner || beschaeftigt || gibtDoppelte();
+  el("eingabe").disabled = !db || beschaeftigt || gibtDoppelte();
+  el("btn-hochladen").disabled = !db || beschaeftigt;
+  el("btn-herunterladen").disabled = !db || beschaeftigt || teilnehmer.length === 0;
 }
 
 function zeigeDoppelteWarnung() {
@@ -606,6 +750,8 @@ function zeigeDoppelteWarnung() {
     "(rot markiert) mit „Löschen“. Bis dahin sind Eintragen und Bearbeiten gesperrt.";
   box.hidden = false;
 }
+
+const SPALTEN_NAMEN = { name: "Name", vorname: "Vorname", telefon: "Telefon", email: "E-Mail" };
 
 function zeigeTabelle() {
   const tbody = el("liste");
@@ -636,6 +782,7 @@ function zeigeTabelle() {
       const feld = paar[0];
       const wert = paar[1];
       const td = document.createElement("td");
+      td.dataset.label = SPALTEN_NAMEN[feld]; // Beschriftung für die Karten-Ansicht auf dem Handy
       // textContent: Eingaben werden nie als HTML ausgeführt
       if (fehlerTexte[feld]) {
         td.className = "ungueltig";
@@ -648,6 +795,7 @@ function zeigeTabelle() {
     });
 
     const teilnahmeZelle = document.createElement("td");
+    teilnahmeZelle.dataset.label = "Teilnahme";
     if (t.teilnahme === "ja") {
       teilnahmeZelle.className = "teilnahme-ja";
       teilnahmeZelle.textContent = "✓ Ja";
@@ -663,6 +811,7 @@ function zeigeTabelle() {
 
     const bildZelle = document.createElement("td");
     bildZelle.className = "bild-zelle";
+    bildZelle.dataset.label = "Bild";
     if (t.bild) {
       bildAdresse(t.bild).then(function (adresse) {
         if (adresse) {
@@ -684,6 +833,7 @@ function zeigeTabelle() {
     tr.appendChild(bildZelle);
 
     const aktionen = document.createElement("td");
+    aktionen.className = "aktionen";
     const bearbeiten = knopf("Bearbeiten", function () { bearbeitenStarten(t.id); });
     bearbeiten.disabled = gibtDoppelte();
     aktionen.appendChild(bearbeiten);
@@ -701,9 +851,9 @@ function zeigeTabelle() {
     const td = document.createElement("td");
     td.colSpan = 7;
     td.className = "leer";
-    td.textContent = ordner
+    td.textContent = db
       ? "Noch keine Einträge. Trag dich als Erste oder Erster oben ein!"
-      : "Bitte zuerst oben den Ordner öffnen.";
+      : "Die Datenbank im Browser ist nicht verfügbar (siehe Hinweis oben).";
     tr.appendChild(td);
     tbody.appendChild(tr);
   }
@@ -1111,7 +1261,7 @@ function fehlerMarkierungenEntfernen() {
 
 async function formularAbschicken(ereignis) {
   ereignis.preventDefault();
-  if (!ordner || beschaeftigt) return;
+  if (!db || beschaeftigt) return;
 
   const daten = leseFormular();
   // Großgeschriebene Namen auch im Formular zeigen
@@ -1119,7 +1269,12 @@ async function formularAbschicken(ereignis) {
   el("vorname").value = daten.vorname;
 
   const fehler = pruefe(daten);
-  const bildDatei = el("bild").files[0];
+  let bildDatei = null;
+  try {
+    bildDatei = await gewaehltesBild();
+  } catch (fotoFehler) {
+    fehler.push({ feld: "bild", text: "Das Foto konnte nicht gelesen werden. Bitte noch einmal aufnehmen oder ein JPG-Bild auswählen." });
+  }
   if (bildDatei) {
     const bildFehler = await pruefeBild(bildDatei);
     if (bildFehler) fehler.push({ feld: "bild", text: bildFehler });
@@ -1197,7 +1352,7 @@ async function formularAbschicken(ereignis) {
     bearbeitenBeenden();
     zeigeTabelle();
     const gespeichert = await speichere();
-    // Altes Bild erst löschen, wenn liste.txt sicher nicht mehr darauf zeigt
+    // Altes Bild erst löschen, wenn die Datenbank sicher nicht mehr darauf zeigt
     if (gespeichert && altesBild) await loescheBild(altesBild);
     zeigeKiStatus(kiMeldung);
   } catch (fehler) {
@@ -1218,6 +1373,8 @@ function bearbeitenStarten(id) {
   FELDER.forEach(function (f) { el(f).value = t[f]; });
   setzeTeilnahme(t.teilnahme);
   el("bild").value = "";
+  el("bild-kamera").value = "";
+  zeigeKameraInfo();
   fehlerMarkierungenEntfernen();
 
   el("bild-entfernen").checked = false;
@@ -1241,6 +1398,7 @@ function bearbeitenBeenden() {
   el("formular").reset();
   fehlerMarkierungenEntfernen();
   el("bild-aktuell").hidden = true;
+  zeigeKameraInfo();
   el("formular-titel").textContent = "Neu eintragen";
   el("btn-eintragen").textContent = "Eintragen";
   el("btn-abbrechen").hidden = true;
@@ -1260,18 +1418,104 @@ async function loesche(id) {
   if (gespeichert && t.bild) await loescheBild(t.bild);
 }
 
+// --- Handy- oder PC-Ansicht ---
+
+const ANSICHT_SCHLUESSEL = "teilnehmerliste-ansicht"; // gespeicherte Wahl, wenn man selbst umschaltet
+let erkanntesGeraet = "pc";
+
+function geraetErmitteln() {
+  const zeiger = function (abfrage) { return !!(window.matchMedia && window.matchMedia(abfrage).matches); };
+  return erkenneGeraet({
+    mobil: navigator.userAgentData ? navigator.userAgentData.mobile : undefined,
+    kennung: navigator.userAgent,
+    nurFinger: zeiger("(pointer: coarse)") && !zeiger("(any-pointer: fine)"),
+    kurzeSeite: Math.min(screen.width || 0, screen.height || 0)
+  });
+}
+
+function gespeicherteAnsicht() {
+  try { return localStorage.getItem(ANSICHT_SCHLUESSEL); } catch (fehler) { return null; }
+}
+
+function setzeAnsicht(ansicht) {
+  document.documentElement.dataset.geraet = ansicht;
+  const handy = ansicht === "handy";
+  const selbstGewaehlt = ansicht !== erkanntesGeraet;
+  el("geraet-anzeige").textContent = (handy ? "📱 Handy-Ansicht" : "💻 PC-Ansicht") +
+    (selbstGewaehlt ? " (selbst gewählt)" : " (automatisch erkannt)");
+  el("btn-geraet-wechseln").textContent = handy ? "Zur PC-Ansicht wechseln" : "Zur Handy-Ansicht wechseln";
+}
+
+function ansichtWechseln() {
+  const neu = document.documentElement.dataset.geraet === "handy" ? "pc" : "handy";
+  try {
+    if (neu === erkanntesGeraet) localStorage.removeItem(ANSICHT_SCHLUESSEL);
+    else localStorage.setItem(ANSICHT_SCHLUESSEL, neu);
+  } catch (fehler) { /* Speichern der Wahl ist nicht wichtig */ }
+  setzeAnsicht(neu);
+}
+
+// --- Foto mit der Handy-Kamera ---
+
+const MAX_FOTO_SEITE = 1600; // längste Seite eines Kamera-Fotos in Pixeln
+
+// Handy-Fotos sind oft größer als 2 MB. Deshalb werden sie verkleinert und als JPG gespeichert.
+// Das Seitenverhältnis bleibt erhalten, nichts wird verzerrt oder abgeschnitten.
+async function verkleinereFoto(datei) {
+  const bild = await createImageBitmap(datei);
+  const faktor = Math.min(1, MAX_FOTO_SEITE / Math.max(bild.width, bild.height));
+  const leinwand = document.createElement("canvas");
+  leinwand.width = Math.round(bild.width * faktor);
+  leinwand.height = Math.round(bild.height * faktor);
+  leinwand.getContext("2d").drawImage(bild, 0, 0, leinwand.width, leinwand.height);
+  if (bild.close) bild.close();
+  const blob = await leinwandAlsJpeg(leinwand);
+  return new File([blob], "kamera-foto.jpg", { type: "image/jpeg" });
+}
+
+// Das gewählte Bild: ein Kamera-Foto (verkleinert) oder eine ausgesuchte Datei
+async function gewaehltesBild() {
+  const foto = el("bild-kamera").files[0];
+  if (foto) return verkleinereFoto(foto);
+  return el("bild").files[0] || null;
+}
+
+function zeigeKameraInfo() {
+  el("kamera-info").textContent = el("bild-kamera").files[0] ? "✓ Foto aufgenommen" : "";
+}
+
 // --- Start ---
 
 function start() {
-  if (!("showDirectoryPicker" in window)) {
+  // Handy oder PC? Eine selbst gewählte Ansicht hat Vorrang vor der Erkennung.
+  erkanntesGeraet = geraetErmitteln();
+  const gewaehlt = gespeicherteAnsicht();
+  setzeAnsicht(gewaehlt === "handy" || gewaehlt === "pc" ? gewaehlt : erkanntesGeraet);
+  el("btn-geraet-wechseln").addEventListener("click", ansichtWechseln);
+
+  if (!window.indexedDB) {
     el("browser-hinweis").hidden = false;
-    el("btn-oeffnen").disabled = true;
     el("datei-status").hidden = true;
     zeigeTabelle();
     return;
   }
-  zeigeTabelle(); // zeigt den Hinweis "Bitte zuerst oben den Ordner öffnen."
-  el("btn-oeffnen").addEventListener("click", ordnerOeffnen);
+  datenbankLaden();
+  // Kamera-Foto oder ausgesuchte Datei: es zählt immer das zuletzt gewählte
+  el("bild-kamera").addEventListener("change", function () {
+    if (el("bild-kamera").files[0]) el("bild").value = "";
+    zeigeKameraInfo();
+  });
+  el("bild").addEventListener("change", function () {
+    if (el("bild").files[0]) el("bild-kamera").value = "";
+    zeigeKameraInfo();
+  });
+  el("btn-hochladen").addEventListener("click", function () { el("datenbank-datei").click(); });
+  el("datenbank-datei").addEventListener("change", function () {
+    const datei = el("datenbank-datei").files[0];
+    el("datenbank-datei").value = ""; // gleiche Datei später erneut wählbar
+    datenbankHochladen(datei);
+  });
+  el("btn-herunterladen").addEventListener("click", datenbankHerunterladen);
   el("btn-drucken").addEventListener("click", drucken);
   el("btn-pdf").addEventListener("click", alsPdfSpeichern);
   el("btn-email").addEventListener("click", perEmailSenden);

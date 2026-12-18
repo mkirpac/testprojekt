@@ -110,6 +110,14 @@ h2 {
   background: #1c1010;
 }
 
+/* Knöpfe zum Hoch- und Herunterladen der Datenbank */
+.datenbank-knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
 /* --- Warnung bei doppelten Einträgen --- */
 .warnbox {
   border: 1px solid var(--rot);
@@ -845,6 +853,10 @@ select {
     grid-template-columns: 1fr;
   }
 
+  .datenbank-knoepfe {
+    justify-content: flex-start;
+  }
+
   .feld-raster,
   .segmente {
     grid-template-columns: 1fr;
@@ -857,5 +869,186 @@ select {
   .liste-tabelle th:first-child,
   .liste-tabelle td:first-child {
     padding-left: 16px;
+  }
+}
+
+/* ============================================================
+   Handy oder PC (app.js setzt <html data-geraet="handy"> bzw. "pc")
+   ============================================================ */
+
+/* Elemente nur für ein Gerät */
+html:not([data-geraet="handy"]) .nur-handy,
+html[data-geraet="handy"] .nur-pc {
+  display: none !important;
+}
+
+/* Anzeige „Handy-Ansicht“ / „PC-Ansicht“ mit Umschalter */
+.geraet-zeile {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  color: var(--text-leise);
+  font-size: 0.9em;
+}
+
+.geraet-zeile:has(#geraet-anzeige:empty) {
+  display: none;
+}
+
+button.link-knopf {
+  min-height: 0;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  color: var(--akzent-hell);
+  text-decoration: underline;
+  font-size: inherit;
+}
+
+button.link-knopf:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
+}
+
+/* Unsichtbar, aber per Tastatur und Vorleseprogramm erreichbar */
+.unsichtbar {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+/* Knopf „📷 Foto aufnehmen“ (nur auf dem Handy) */
+.kamera-zeile {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+
+label.kamera-knopf {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--feld-rand);
+  border-radius: var(--radius-klein);
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.kamera-zeile:focus-within label.kamera-knopf {
+  outline: 2px solid var(--akzent-hell);
+  outline-offset: 2px;
+}
+
+#kamera-info {
+  color: var(--gruen);
+}
+
+/* --- Handy: Liste als Karten statt breiter Tabelle --- */
+@media screen {
+  html[data-geraet="handy"] .tabelle-bereich {
+    max-height: none;
+    overflow: visible;
+    margin: 0;
+  }
+
+  html[data-geraet="handy"] .liste-tabelle,
+  html[data-geraet="handy"] .liste-tabelle tbody {
+    display: block;
+    width: 100%;
+  }
+
+  html[data-geraet="handy"] .liste-tabelle thead {
+    display: none;
+  }
+
+  html[data-geraet="handy"] .liste-tabelle tr {
+    display: block;
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    background: #15171a;
+    border: 1px solid var(--karte-rand);
+    border-radius: var(--radius);
+  }
+
+  html[data-geraet="handy"] .liste-tabelle tr.doppelt {
+    background: var(--rot-dunkel);
+    border-color: var(--rot);
+  }
+
+  html[data-geraet="handy"] .liste-tabelle tr.in-bearbeitung {
+    background: #12284a;
+    border-color: var(--akzent-hell);
+  }
+
+  html[data-geraet="handy"] .liste-tabelle td,
+  html[data-geraet="handy"] .liste-tabelle tr:hover td,
+  html[data-geraet="handy"] .liste-tabelle tr.doppelt td,
+  html[data-geraet="handy"] .liste-tabelle tr.in-bearbeitung td {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* Beschriftung vor jedem Wert, z. B. „Telefon“ */
+  html[data-geraet="handy"] .liste-tabelle td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 84px;
+    color: var(--text-leise);
+    font-size: 13px;
+    font-weight: normal;
+  }
+
+  /* Name groß als Überschrift der Karte */
+  html[data-geraet="handy"] .liste-tabelle td:first-child {
+    font-size: 1.15em;
+    font-weight: bold;
+  }
+
+  html[data-geraet="handy"] .liste-tabelle td.bild-zelle:empty {
+    display: none;
+  }
+
+  html[data-geraet="handy"] button.bild-knopf img {
+    width: 72px;
+    height: 72px;
+  }
+
+  /* Bearbeiten und Löschen: große Knöpfe nebeneinander */
+  html[data-geraet="handy"] .liste-tabelle td.aktionen {
+    padding-top: 10px;
+    gap: 10px;
+  }
+
+  html[data-geraet="handy"] .liste-tabelle td.aktionen button {
+    flex: 1;
+    min-height: 44px;
+    margin: 0;
+    font-size: 1em;
+  }
+
+  html[data-geraet="handy"] .liste-tabelle td.leer {
+    display: block;
+    text-align: center;
+    padding: 24px 0;
+  }
+
+  html[data-geraet="handy"] .liste-tabelle tr:has(td.leer) {
+    background: transparent;
+    border: none;
   }
 }

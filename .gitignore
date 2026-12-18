@@ -2,3 +2,5 @@
 liste.txt
 liste.csv
 Bilder/
+# Datenbank-Dateien (enthalten Teilnehmerdaten und Bilder)
+teilnehmer-datenbank*.json

@@ -6,27 +6,32 @@
   <title>Teilnehmerliste</title>
   <!-- Versionsnummer (?v=...) bei jeder Änderung an style.css oder app.js erhöhen,
        damit der Browser nicht alte Dateien aus seinem Zwischenspeicher verwendet -->
-  <link rel="stylesheet" href="style.css?v=2026-12-18-9">
+  <link rel="stylesheet" href="style.css?v=2026-12-18-11">
 </head>
 <body>
   <main class="seite">
 
-    <!-- Kopfbereich: Titel und Ordner -->
+    <!-- Kopfbereich: Titel und Datenbank -->
     <header class="kopf karte">
       <div class="kopf-text">
         <h1>Teilnehmerliste</h1>
         <p class="untertitel">Trag dich ein und sag uns, ob du dabei bist.</p>
       </div>
-      <div class="ordner">
-        <button type="button" id="btn-oeffnen" class="knopf-primaer">📁 Ordner öffnen</button>
+      <div class="datenbank-knoepfe">
+        <button type="button" id="btn-hochladen" class="knopf-zweitrangig" disabled
+          title="Eine Datenbank-Datei (.json) in den Browser laden. Sie ersetzt alle Einträge.">⬆ Datenbank hochladen</button>
+        <button type="button" id="btn-herunterladen" class="knopf-zweitrangig" disabled
+          title="Alle Einträge und Bilder als Datei sichern">⬇ Datenbank herunterladen</button>
+        <input type="file" id="datenbank-datei" accept=".json,application/json" hidden>
       </div>
-      <p id="datei-status">
-        Bitte zuerst den Ordner öffnen, in dem liste.txt und der Ordner Bilder liegen
-        (oder angelegt werden sollen), zum Beispiel den Projektordner.
+      <p class="geraet-zeile">
+        <span id="geraet-anzeige"></span>
+        <button type="button" id="btn-geraet-wechseln" class="link-knopf"></button>
       </p>
+      <p id="datei-status">Die Datenbank im Browser wird geöffnet …</p>
       <p id="browser-hinweis" class="fehler" hidden>
-        Dieser Browser kann liste.txt und die Bilder nicht direkt speichern.
-        Bitte öffne diese Seite am Computer in Google Chrome oder Microsoft Edge.
+        Dieser Browser kann keine Daten speichern (keine IndexedDB).
+        Bitte öffne diese Seite in einem aktuellen Browser, zum Beispiel Chrome, Edge, Firefox oder Safari.
       </p>
     </header>
 
@@ -78,6 +83,12 @@
           <div class="feld">
             <label for="bild">Bild <span class="leise">(freiwillig, nur JPG, höchstens 2 MB)</span></label>
             <input type="file" id="bild" accept=".jpg,.jpeg,image/jpeg">
+            <!-- Nur auf dem Handy: direkt ein Foto mit der Kamera aufnehmen -->
+            <div class="kamera-zeile nur-handy">
+              <label for="bild-kamera" class="knopf-zweitrangig kamera-knopf">📷 Foto aufnehmen</label>
+              <input type="file" id="bild-kamera" accept="image/jpeg" capture="user" class="unsichtbar">
+              <span id="kamera-info" class="leise"></span>
+            </div>
             <div id="bild-aktuell" hidden>
               <span id="bild-aktuell-text"></span>
               <label class="inline"><input type="checkbox" id="bild-entfernen"> Bild entfernen</label>
@@ -158,7 +169,7 @@
 
     <!-- Liste drucken, als PDF speichern oder per E-Mail senden -->
     <section class="karte ausgabe-karte">
-      <h2>Liste drucken oder versenden</h2>
+      <h2><span class="nur-pc">Liste drucken oder versenden</span><span class="nur-handy">Liste versenden</span></h2>
       <div class="ausgabe-zeile">
         <div class="feld">
           <label for="ausgabe-auswahl">Welche Einträge?</label>
@@ -169,8 +180,8 @@
           </select>
         </div>
         <div class="knoepfe">
-          <button type="button" id="btn-drucken">🖨️ Drucken</button>
-          <button type="button" id="btn-pdf">📄 Als PDF speichern</button>
+          <button type="button" id="btn-drucken" class="nur-pc">🖨️ Drucken</button>
+          <button type="button" id="btn-pdf" class="nur-pc">📄 Als PDF speichern</button>
           <button type="button" id="btn-email">✉️ Per E-Mail senden</button>
         </div>
       </div>
@@ -217,6 +228,6 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=2026-12-18-9"></script>
+  <script src="app.js?v=2026-12-18-11"></script>
 </body>
 </html>
