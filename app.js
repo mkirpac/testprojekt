@@ -578,7 +578,9 @@ async function datenbankLaden() {
     zeigeDateiStatus("Die Datenbank im Browser konnte nicht geöffnet werden: " + fehler.message +
       " (Im privaten Fenster oder bei gesperrten Website-Daten speichern manche Browser nichts.)", false);
     zeigeTabelle();
+    return;
   }
+  await ladeStartdaten();
 }
 
 // Meldung nach dem Laden oder Hochladen, mit Hinweis auf fehlerhafte Einträge
@@ -737,6 +739,17 @@ async function datenbankHochladen(datei) {
     return;
   }
 
+  try {
+    await uebernehmeDatenbank(neu, "„" + datei.name + "“ hochgeladen");
+  } catch (fehler) {
+    zeigeDateiStatus("Hochladen fehlgeschlagen, die bisherigen Daten sind unverändert. (" + fehler.message + ")", false);
+  }
+}
+
+// Ersetzt alle Einträge und Bilder im Browser durch den Inhalt einer Datenbank-Datei.
+// Wirft einen Fehler, wenn das Speichern nicht klappt (dann bleibt alles unverändert).
+async function uebernehmeDatenbank(neu, quelleText) {
+  const anzahlBilder = Object.keys(neu.bilder).length;
   beschaeftigt = true;
   formularFreigeben();
   try {
@@ -754,17 +767,55 @@ async function datenbankHochladen(datei) {
     teilnehmer = liste;
     sortiere(teilnehmer);
     bearbeitenBeenden();
-    zeigeStatusNachLaden("„" + datei.name + "“ hochgeladen: " +
+    zeigeStatusNachLaden(quelleText + ": " +
       (teilnehmer.length === 1 ? "1 Eintrag" : teilnehmer.length + " Einträge") + " und " + anzahlBilder + " Bilder.",
       neu.ohneBild > 0
         ? " Bei " + neu.ohneBild + (neu.ohneBild === 1 ? " Eintrag fehlte das Bild oder es war ungültig;" : " Einträgen fehlte das Bild oder es war ungültig;") +
           " sie wurden ohne Bild übernommen."
         : "");
-  } catch (fehler) {
-    zeigeDateiStatus("Hochladen fehlgeschlagen, die bisherigen Daten sind unverändert. (" + fehler.message + ")", false);
   } finally {
     beschaeftigt = false;
     zeigeTabelle();
+  }
+}
+
+// --- Startdaten von der Website (GitHub Pages) ---
+
+// Liegt neben index.html eine Datei teilnehmer-datenbank.json, wird sie beim ersten Besuch
+// automatisch geladen – aber nur, wenn die Datenbank in diesem Browser noch leer ist.
+// Danach nie wieder von selbst, damit eigene Änderungen (auch Löschen) erhalten bleiben.
+const STARTDATEN_DATEI = "teilnehmer-datenbank.json";
+const STARTDATEN_SCHLUESSEL = "teilnehmerliste-startdaten-geprueft";
+
+function startdatenSchonGeprueft() {
+  try { return localStorage.getItem(STARTDATEN_SCHLUESSEL) === "ja"; } catch (fehler) { return false; }
+}
+
+function merkeStartdatenGeprueft() {
+  try { localStorage.setItem(STARTDATEN_SCHLUESSEL, "ja"); } catch (fehler) { /* nicht wichtig */ }
+}
+
+async function ladeStartdaten() {
+  if (teilnehmer.length > 0 || startdatenSchonGeprueft()) {
+    merkeStartdatenGeprueft();
+    return;
+  }
+  let text;
+  try {
+    const antwort = await fetch(STARTDATEN_DATEI, { cache: "no-cache" });
+    if (!antwort.ok) return; // keine Startdaten vorhanden (z. B. 404): nichts tun, später erneut prüfen
+    text = await antwort.text();
+  } catch (fehler) {
+    return; // offline oder lokal als Datei geöffnet: nichts tun
+  }
+  try {
+    const neu = ausDatenbank(text);
+    if (teilnehmer.length > 0) return; // inzwischen hat jemand etwas eingetragen
+    await uebernehmeDatenbank(neu, "Startdaten von der Website geladen");
+    merkeStartdatenGeprueft();
+    el("datei-status").textContent += " Hinweis: Änderungen werden nur in diesem Browser gespeichert, nicht auf der Website.";
+  } catch (fehler) {
+    zeigeDateiStatus("Die Startdaten der Website konnten nicht geladen werden: " + fehler.message, false);
   }
 }
 

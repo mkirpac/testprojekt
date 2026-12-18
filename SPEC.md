@@ -192,6 +192,21 @@ Die Nutzer brauchen keine Computerkenntnisse. Die Seite muss ohne Erklärung bed
     (`localStorage`), auch nach dem Neuladen. Standard ist „Name (A–Z)“.
   - Die Sortierung ändert nur die Anzeige. Druckliste, PDF und E-Mail bleiben sortiert wie in M18 beschrieben.
 
+- M22: Startdaten automatisch laden:
+  - Neben `index.html` liegt auf GitHub Pages die Datei `teilnehmer-datenbank.json` (Aufbau wie in Abschnitt 4).
+  - Beim **ersten Besuch** in einem Browser lädt die App sie automatisch, aber **nur, wenn die Datenbank im Browser
+    noch leer ist**. Die Meldung lautet „Startdaten von der Website geladen: x Einträge und y Bilder …“
+    mit dem Hinweis, dass Änderungen nur in diesem Browser gespeichert werden.
+  - Danach lädt die App die Datei **nie wieder von selbst** (gemerkt in `localStorage`). Eigene Änderungen
+    bleiben erhalten; auch gelöschte Einträge kommen nicht zurück, selbst wenn man alle löscht.
+    Erst nach „Browserdaten löschen“ gilt der Browser wieder als neu.
+  - Hat der Browser beim ersten Besuch schon Einträge, wird nichts geladen.
+  - Fehlt die Datei, ist man offline oder ist die Seite lokal als Datei geöffnet, passiert nichts (keine Fehlermeldung).
+    Ist die Datei kaputt, erscheint eine Meldung, und die Datenbank bleibt leer.
+  - Die Website kann die Datei nur lesen. Neue Startdaten veröffentlicht man so: „Datenbank herunterladen“,
+    die Datei in `teilnehmer-datenbank.json` umbenennen, im Projektordner ersetzen und zu GitHub hochladen.
+    Browser, die schon Daten haben, übernehmen sie nicht automatisch, sondern nur über „Datenbank hochladen“.
+
 ### Soll (wichtig, aber nicht zwingend für die erste Version)
 
 - S3: Einen Eintrag löschen können (mit Sicherheitsfrage „Wirklich löschen?“).
@@ -277,7 +292,8 @@ Jeder Eintrag besteht aus diesen Angaben:
     Sonst wird der Eintrag ohne Bild übernommen, und eine Meldung nennt die Anzahl.
   - Völlig leere Einträge werden weggelassen. `teilnahme` wird wie gewohnt geprüft (`ja`/`nein`, sonst „fehlt“).
   - Einträge mit fehlerhaften Angaben oder doppelte Namen werden übernommen, aber wie gewohnt rot markiert (M11–M17).
-- Die Datei enthält persönliche Daten. Sie wird deshalb nicht zu GitHub hochgeladen (`.gitignore`).
+- Die Datei enthält persönliche Daten. Heruntergeladene Sicherungen (`teilnehmer-datenbank_JJJJ-MM-TT.json`)
+  werden deshalb nicht zu GitHub hochgeladen (`.gitignore`). Ausnahme: die Startdaten `teilnehmer-datenbank.json` (M22).
 - **Umstieg von `liste.txt`:** Frühere Versionen speicherten in `liste.txt` und im Ordner `Bilder`.
   Die vorhandenen Einträge wurden einmalig in die Datei `teilnehmer-datenbank.json` umgewandelt,
   die man über „Datenbank hochladen“ übernimmt. `liste.txt` und `Bilder` werden danach nicht mehr verwendet.
@@ -329,8 +345,11 @@ Jeder Eintrag besteht aus diesen Angaben:
 - Keine Passwörter oder Schlüssel in den Dateien (siehe CLAUDE.md).
 - Die App läuft durch Öffnen der Datei `index.html` im Browser, ohne Installation.
 - Die App ist zusätzlich online unter https://mkirpac.github.io/testprojekt/ erreichbar (GitHub Pages).
-  Auch dort werden Einträge und Bilder nur in der Datenbank des Browsers **auf dem eigenen Gerät** gespeichert,
-  nie auf GitHub. So bleiben die persönlichen Daten der Teilnehmer privat.
+  Auch dort werden Änderungen nur in der Datenbank des Browsers **auf dem eigenen Gerät** gespeichert,
+  nie auf GitHub. Beim ersten Besuch lädt die Seite die Startdaten `teilnehmer-datenbank.json` (M22).
+- **Achtung Datenschutz:** `teilnehmer-datenbank.json` liegt öffentlich auf GitHub Pages und im Git-Verlauf.
+  Jeder mit der Adresse kann Namen, Telefonnummern, E-Mail-Adressen und Fotos darin sehen.
+  Das ist auf ausdrücklichen Wunsch so. Personen dürfen nur mit ihrem Einverständnis darin stehen.
 - Einzige Verbindung ins Internet: Wählt man „KI-Bild erstellen“ (M19), fragt die App bei pollinations.ai
   ein Bild an. Dabei werden keine persönlichen Daten gesendet. Alles andere funktioniert ohne Internet.
 
@@ -472,3 +491,9 @@ Die App gilt als fertig, wenn alle folgenden Prüfungen klappen (in einem aktuel
 84. Ich sortiere nach „Vorname“ und trage eine neue Person ein. Sie erscheint an der richtigen Stelle nach Vorname.
 85. Auf dem Handy wähle ich bei „Sortieren nach“ „Telefonnummer (aufsteigend)“. Die Karten sind nach Telefonnummer sortiert.
 86. Die Druckliste ist unabhängig von der Sortierung der Tabelle nach Teilnahme und Name sortiert (M18).
+87. Ich öffne https://mkirpac.github.io/testprojekt/ in einem Browser, der die Seite noch nie geöffnet hat.
+    Ohne Klick erscheinen alle Einträge und Bilder aus `teilnehmer-datenbank.json`, und die Meldung nennt die Startdaten.
+88. Ich lösche einen Eintrag und lade die Seite neu. Der Eintrag bleibt gelöscht.
+89. Ich lösche alle Einträge und lade die Seite neu. Die Liste bleibt leer.
+90. Ich lösche die Browserdaten der Seite und öffne sie wieder. Die Startdaten werden erneut geladen.
+91. Ich öffne die lokale `index.html` per Doppelklick. Es erscheint keine Fehlermeldung wegen der Startdaten.

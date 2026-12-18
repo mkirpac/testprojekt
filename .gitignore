@@ -4,3 +4,5 @@ liste.csv
 Bilder/
 # Datenbank-Dateien (enthalten Teilnehmerdaten und Bilder)
 teilnehmer-datenbank*.json
+# Ausnahme: diese Datei wird auf GitHub Pages veröffentlicht und beim ersten Besuch automatisch geladen
+!teilnehmer-datenbank.json
