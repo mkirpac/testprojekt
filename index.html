@@ -9,15 +9,15 @@
 <body>
   <h1>Teilnehmerliste</h1>
 
-  <!-- Bereich für den Ordner mit liste.csv und Bilder -->
+  <!-- Bereich für den Ordner mit liste.txt und Bilder -->
   <section class="datei-bereich">
     <p id="datei-status">
-      Bitte zuerst den Ordner öffnen, in dem liste.csv und der Ordner Bilder liegen
+      Bitte zuerst den Ordner öffnen, in dem liste.txt und der Ordner Bilder liegen
       (oder angelegt werden sollen), zum Beispiel den Projektordner.
     </p>
     <button type="button" id="btn-oeffnen">Ordner öffnen</button>
     <p id="browser-hinweis" class="fehler" hidden>
-      Dieser Browser kann liste.csv und die Bilder nicht direkt speichern.
+      Dieser Browser kann liste.txt und die Bilder nicht direkt speichern.
       Bitte öffne diese Seite am Computer in Google Chrome oder Microsoft Edge.
     </p>
   </section>
@@ -43,6 +43,12 @@
         <label for="email">E-Mail</label>
         <input type="email" id="email" autocomplete="email">
       </div>
+      <fieldset id="teilnahme" class="auswahl">
+        <legend>Nimmst du an der Veranstaltung teil?</legend>
+        <label><input type="radio" name="teilnahme" value="ja"> Ja</label>
+        <label><input type="radio" name="teilnahme" value="nein"> Nein</label>
+      </fieldset>
+
       <div class="feld">
         <label for="bild">Bild (freiwillig, nur JPG, höchstens 2 MB)</label>
         <input type="file" id="bild" accept=".jpg,.jpeg,image/jpeg">
@@ -71,6 +77,7 @@
           <th>Vorname</th>
           <th>Telefonnummer</th>
           <th>E-Mail</th>
+          <th>Teilnahme</th>
           <th>Bild</th>
           <th>Aktionen</th>
         </tr>

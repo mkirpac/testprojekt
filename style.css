@@ -171,9 +171,37 @@ button.bild-knopf img {
   object-fit: contain;
 }
 
-/* E-Mail-Adresse mit falschem Format */
+/* E-Mail-Adresse mit falschem Format, fehlende Teilnahme-Angabe */
 td.ungueltig {
   color: #ff6b6b;
+}
+
+/* Auswahl Ja/Nein für die Teilnahme */
+fieldset.auswahl {
+  border: 1px solid #555555;
+  padding: 6px 8px;
+  margin: 0 0 8px 0;
+}
+
+fieldset.auswahl legend {
+  font-weight: normal;
+}
+
+fieldset.auswahl label {
+  margin-right: 16px;
+  cursor: pointer;
+}
+
+fieldset.auswahl[aria-invalid="true"] {
+  border-color: #ff6b6b;
+}
+
+td.teilnahme-ja {
+  color: #7ee787;
+}
+
+td.teilnahme-nein {
+  color: #ffb86b;
 }
 
 /* Popup-Fenster für die große Bildansicht */

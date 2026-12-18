@@ -1,10 +1,26 @@
 "use strict";
 
 // ============================================================
-// --- CSV, Sortierung und Prüfungen (reine Hilfsfunktionen) ---
+// --- Datei-Format, Sortierung und Prüfungen (reine Hilfsfunktionen) ---
 // ============================================================
 
-const TITELZEILE = ["Name", "Vorname", "Telefonnummer", "E-Mail", "Bild"];
+// Die Teilnehmer werden in liste.txt gespeichert: eine Zeile pro Person, Felder mit Semikolon getrennt
+const DATEINAME = "liste.txt";
+const ALTER_DATEINAME = "liste.csv"; // frühere Datei, wird beim ersten Öffnen übernommen
+
+const TITELZEILE = ["Name", "Vorname", "Telefonnummer", "E-Mail", "Teilnahme", "Bild"];
+
+// Welche Spalte in liste.txt zu welchem Feld gehört (erkannt an der Titelzeile)
+const SPALTEN_FELDER = {
+  "name": "name",
+  "vorname": "vorname",
+  "telefonnummer": "telefon",
+  "e-mail": "email",
+  "teilnahme": "teilnahme",
+  "bild": "bild"
+};
+// Reihenfolge für ganz alte Dateien ohne Titelzeile
+const ALTE_REIHENFOLGE = ["name", "vorname", "telefon", "email", "bild"];
 const TRENNZEICHEN = ";";
 const BILDER_ORDNER = "Bilder";
 const MAX_BILD_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -28,18 +44,18 @@ function csvFeld(wert) {
   return wert;
 }
 
-// Macht aus der Teilnehmerliste den Text für liste.csv
+// Macht aus der Teilnehmerliste den Text für liste.txt
 function alsCsv(liste) {
   const zeilen = [TITELZEILE];
   liste.forEach(function (t) {
-    zeilen.push([t.name, t.vorname, t.telefon, t.email, t.bild || ""]);
+    zeilen.push([t.name, t.vorname, t.telefon, t.email, t.teilnahme || "", t.bild || ""]);
   });
   return zeilen.map(function (z) {
     return z.map(csvFeld).join(TRENNZEICHEN);
   }).join("\r\n") + "\r\n";
 }
 
-// Liest den Text aus liste.csv und macht daraus eine Liste von Zeilen
+// Liest den Text aus liste.txt und macht daraus eine Liste von Zeilen
 function csvZeilen(text) {
   text = text.replace(/^\uFEFF/, ""); // unsichtbares BOM-Zeichen entfernen
   const zeilen = [];
@@ -74,22 +90,36 @@ function csvZeilen(text) {
   });
 }
 
-// Macht aus dem Text von liste.csv eine Teilnehmerliste.
-// Alte Dateien ohne Spalte "Bild" funktionieren auch.
+// Macht aus "ja"/"nein" (egal ob groß oder klein geschrieben) den gespeicherten Wert.
+// Alles andere bedeutet: keine Angabe ("").
+function teilnahmeWert(text) {
+  const wert = (text || "").trim().toLowerCase();
+  return wert === "ja" || wert === "nein" ? wert : "";
+}
+
+// Macht aus dem Text von liste.txt eine Teilnehmerliste.
+// Die Spalten werden an der Titelzeile erkannt. Deshalb funktionieren auch
+// alte Dateien ohne die Spalten "Teilnahme" oder "Bild".
 function ausCsv(text) {
   const zeilen = csvZeilen(text);
-  // Titelzeile überspringen
-  if (zeilen.length > 0 && zeilen[0][0].trim().toLowerCase() === "name") {
+  let reihenfolge = ALTE_REIHENFOLGE;
+  // Titelzeile erkennen: enthält irgendwo "Name" und "Vorname" (auch wenn die Spalten umsortiert wurden)
+  const ersteZeile = zeilen.length > 0
+    ? zeilen[0].map(function (spalte) { return spalte.trim().toLowerCase(); })
+    : [];
+  if (ersteZeile.indexOf("name") !== -1 && ersteZeile.indexOf("vorname") !== -1) {
     zeilen.shift();
+    reihenfolge = ersteZeile.map(function (spalte) {
+      return SPALTEN_FELDER[spalte] || null; // unbekannte Spalten ignorieren
+    });
   }
   return zeilen.map(function (z) {
-    return {
-      name: (z[0] || "").trim(),
-      vorname: (z[1] || "").trim(),
-      telefon: (z[2] || "").trim(),
-      email: (z[3] || "").trim(),
-      bild: (z[4] || "").trim()
-    };
+    const t = { name: "", vorname: "", telefon: "", email: "", teilnahme: "", bild: "" };
+    reihenfolge.forEach(function (feld, i) {
+      if (feld) t[feld] = (z[i] || "").trim();
+    });
+    t.teilnahme = teilnahmeWert(t.teilnahme);
+    return t;
   });
 }
 
@@ -119,7 +149,9 @@ function emailGueltig(email) {
   return /^\p{L}{2,}$/u.test(abschnitte[abschnitte.length - 1]);
 }
 
-// Prüft die Texteingaben. Gibt eine Liste mit Fehlern zurück (leer = alles gut).
+const TEILNAHME_HINWEIS = "Bitte angeben, ob du an der Veranstaltung teilnimmst (Ja oder Nein).";
+
+// Prüft die Eingaben (ohne Bild). Gibt eine Liste mit Fehlern zurück (leer = alles gut).
 function pruefe(daten) {
   const fehler = [];
   if (!daten.name) fehler.push({ feld: "name", text: "Bitte den Namen eingeben." });
@@ -133,6 +165,9 @@ function pruefe(daten) {
     fehler.push({ feld: "email", text: "Bitte die E-Mail-Adresse eingeben." });
   } else if (!emailGueltig(daten.email)) {
     fehler.push({ feld: "email", text: EMAIL_HINWEIS });
+  }
+  if (daten.teilnahme !== "ja" && daten.teilnahme !== "nein") {
+    fehler.push({ feld: "teilnahme", text: TEILNAHME_HINWEIS });
   }
   return fehler;
 }
@@ -219,31 +254,48 @@ async function ordnerOeffnen() {
   try {
     const bilder = await gewaehlt.getDirectoryHandle(BILDER_ORDNER, { create: true });
 
-    let text = "";
-    try {
-      const csvHandle = await gewaehlt.getFileHandle("liste.csv");
-      text = await (await csvHandle.getFile()).text();
-    } catch (fehler) {
-      if (fehler.name !== "NotFoundError") throw fehler;
-      // liste.csv gibt es noch nicht: wird beim ersten Eintrag angelegt
+    // liste.txt lesen. Gibt es sie noch nicht, die Einträge einmalig aus der alten liste.csv übernehmen.
+    // Gibt es keine von beiden, wird liste.txt beim ersten Eintrag angelegt.
+    let text = await leseDatei(gewaehlt, DATEINAME);
+    let uebernommen = false;
+    if (text === null) {
+      text = await leseDatei(gewaehlt, ALTER_DATEINAME);
+      uebernommen = text !== null;
     }
 
     bildAdressenLeeren();
     ordner = gewaehlt;
     bilderOrdner = bilder;
-    teilnehmer = mitIds(ausCsv(text));
+    teilnehmer = mitIds(ausCsv(text || ""));
     sortiere(teilnehmer);
     bearbeitenBeenden();
     el("eingabe").disabled = false;
+
+    let uebernahmeText = "";
+    if (uebernommen) {
+      const gespeichert = await speichere();
+      if (!gespeichert) return; // Fehlermeldung zeigt speichere() schon an
+      uebernahmeText = " Die Einträge wurden aus " + ALTER_DATEINAME + " in " + DATEINAME +
+        " übernommen. " + ALTER_DATEINAME + " wird nicht mehr verwendet und kann gelöscht werden.";
+    }
     const falscheEmails = teilnehmer.filter(function (t) { return !emailGueltig(t.email); }).length;
+    const ohneTeilnahme = teilnehmer.filter(function (t) { return !t.teilnahme; }).length;
+    const probleme = [];
     if (falscheEmails > 0) {
-      zeigeDateiStatus("Verbunden mit Ordner „" + gewaehlt.name + "“ (" + teilnehmer.length +
-        " Einträge geladen). Achtung: " + falscheEmails + " " +
-        (falscheEmails === 1 ? "Eintrag hat" : "Einträge haben") +
-        " eine E-Mail-Adresse mit falschem Format (rot markiert). Bitte über „Bearbeiten“ korrigieren.", false);
+      probleme.push(falscheEmails + " " + (falscheEmails === 1 ? "Eintrag hat" : "Einträge haben") +
+        " eine E-Mail-Adresse mit falschem Format");
+    }
+    if (ohneTeilnahme > 0) {
+      probleme.push(ohneTeilnahme + " " + (ohneTeilnahme === 1 ? "Eintrag hat" : "Einträgen fehlt") +
+        (ohneTeilnahme === 1 ? " keine Angabe zur Teilnahme" : " die Angabe zur Teilnahme"));
+    }
+    const verbunden = "Verbunden mit Ordner „" + gewaehlt.name + "“ (" + teilnehmer.length +
+      (teilnehmer.length === 1 ? " Eintrag" : " Einträge") + " geladen).";
+    if (probleme.length > 0) {
+      zeigeDateiStatus(verbunden + " Achtung: " + probleme.join(", ") +
+        " (rot markiert). Bitte über „Bearbeiten“ ergänzen bzw. korrigieren." + uebernahmeText, false);
     } else {
-      zeigeDateiStatus("Verbunden mit Ordner „" + gewaehlt.name + "“ (" + teilnehmer.length +
-        " Einträge geladen). Jede Änderung wird automatisch gespeichert.", true);
+      zeigeDateiStatus(verbunden + " Jede Änderung wird automatisch gespeichert." + uebernahmeText, true);
     }
     zeigeTabelle();
     el("name").focus();
@@ -252,22 +304,33 @@ async function ordnerOeffnen() {
   }
 }
 
-// Schreibt die ganze Liste in liste.csv. Mehrere Aufrufe laufen nacheinander.
+// Liest eine Datei aus dem Ordner. Gibt null zurück, wenn es sie nicht gibt.
+async function leseDatei(ordnerHandle, name) {
+  try {
+    const handle = await ordnerHandle.getFileHandle(name);
+    return await (await handle.getFile()).text();
+  } catch (fehler) {
+    if (fehler.name === "NotFoundError") return null;
+    throw fehler;
+  }
+}
+
+// Schreibt die ganze Liste in liste.txt. Mehrere Aufrufe laufen nacheinander.
 // Gibt true zurück, wenn das Speichern geklappt hat.
 function speichere() {
   const ziel = ordner;
   const inhalt = "\uFEFF" + alsCsv(teilnehmer);
   speicherKette = speicherKette.then(async function () {
-    const csvHandle = await ziel.getFileHandle("liste.csv", { create: true });
-    const schreiber = await csvHandle.createWritable();
+    const dateiHandle = await ziel.getFileHandle(DATEINAME, { create: true });
+    const schreiber = await dateiHandle.createWritable();
     await schreiber.write(inhalt);
     await schreiber.close();
-    zeigeDateiStatus("Gespeichert in liste.csv (" + new Date().toLocaleTimeString("de-DE") + ").", true);
+    zeigeDateiStatus("Gespeichert in " + DATEINAME + " (" + new Date().toLocaleTimeString("de-DE") + ").", true);
     return true;
   }).catch(function (fehler) {
     zeigeDateiStatus(
-      "Speichern fehlgeschlagen! Ist liste.csv vielleicht in Excel geöffnet? " +
-      "Bitte Excel schließen und die Änderung wiederholen. (" + fehler.message + ")", false);
+      "Speichern fehlgeschlagen! Ist " + DATEINAME + " vielleicht in einem anderen Programm geöffnet? " +
+      "Bitte das Programm schließen und die Änderung wiederholen. (" + fehler.message + ")", false);
     return false;
   });
   return speicherKette;
@@ -351,6 +414,20 @@ function zeigeTabelle() {
       emailZelle.textContent = "⚠ " + t.email;
     }
 
+    const teilnahmeZelle = document.createElement("td");
+    if (t.teilnahme === "ja") {
+      teilnahmeZelle.className = "teilnahme-ja";
+      teilnahmeZelle.textContent = "✓ Ja";
+    } else if (t.teilnahme === "nein") {
+      teilnahmeZelle.className = "teilnahme-nein";
+      teilnahmeZelle.textContent = "✗ Nein";
+    } else {
+      teilnahmeZelle.className = "ungueltig";
+      teilnahmeZelle.textContent = "⚠ fehlt";
+      teilnahmeZelle.title = TEILNAHME_HINWEIS;
+    }
+    tr.appendChild(teilnahmeZelle);
+
     const bildZelle = document.createElement("td");
     bildZelle.className = "bild-zelle";
     if (t.bild) {
@@ -381,7 +458,11 @@ function zeigeTabelle() {
     tbody.appendChild(tr);
   });
 
-  el("anzahl").textContent = teilnehmer.length + " Teilnehmer";
+  const ja = teilnehmer.filter(function (t) { return t.teilnahme === "ja"; }).length;
+  const nein = teilnehmer.filter(function (t) { return t.teilnahme === "nein"; }).length;
+  const offen = teilnehmer.length - ja - nein;
+  el("anzahl").textContent = teilnehmer.length + " Teilnehmer: " + ja + " nehmen teil, " +
+    nein + " nehmen nicht teil" + (offen > 0 ? ", " + offen + " ohne Angabe" : "");
 }
 
 // --- Popup-Fenster für die große Bildansicht ---
@@ -425,11 +506,28 @@ function knopf(text, beiKlick) {
 function leseFormular() {
   const daten = {};
   FELDER.forEach(function (f) { daten[f] = el(f).value.trim(); });
+  const gewaehlt = document.querySelector('input[name="teilnahme"]:checked');
+  daten.teilnahme = gewaehlt ? gewaehlt.value : "";
   return daten;
 }
 
+function setzeTeilnahme(wert) {
+  document.querySelectorAll('input[name="teilnahme"]').forEach(function (auswahl) {
+    auswahl.checked = auswahl.value === wert;
+  });
+}
+
+// Setzt den Cursor in ein Feld. Bei der Ja/Nein-Auswahl auf den ersten Knopf.
+function fokussiere(feld) {
+  if (feld === "teilnahme") {
+    document.querySelector('input[name="teilnahme"]').focus();
+  } else {
+    el(feld).focus();
+  }
+}
+
 function fehlerMarkierungenEntfernen() {
-  FELDER.concat(["bild"]).forEach(function (f) { el(f).removeAttribute("aria-invalid"); });
+  FELDER.concat(["teilnahme", "bild"]).forEach(function (f) { el(f).removeAttribute("aria-invalid"); });
   el("hinweis").textContent = "";
 }
 
@@ -449,7 +547,7 @@ async function formularAbschicken(ereignis) {
   if (fehler.length > 0) {
     fehler.forEach(function (f) { el(f.feld).setAttribute("aria-invalid", "true"); });
     el("hinweis").textContent = fehler.map(function (f) { return f.text; }).join(" ");
-    el(fehler[0].feld).focus();
+    fokussiere(fehler[0].feld);
     return;
   }
 
@@ -482,7 +580,7 @@ async function formularAbschicken(ereignis) {
     bearbeitenBeenden();
     zeigeTabelle();
     const gespeichert = await speichere();
-    // Altes Bild erst löschen, wenn liste.csv sicher nicht mehr darauf zeigt
+    // Altes Bild erst löschen, wenn liste.txt sicher nicht mehr darauf zeigt
     if (gespeichert && altesBild) await loescheBild(altesBild);
   } catch (fehler) {
     el("hinweis").textContent = "Das Bild konnte nicht gespeichert werden: " + fehler.message;
@@ -499,6 +597,7 @@ function bearbeitenStarten(id) {
   if (!t) return;
   bearbeiteId = id;
   FELDER.forEach(function (f) { el(f).value = t[f]; });
+  setzeTeilnahme(t.teilnahme);
   el("bild").value = "";
   fehlerMarkierungenEntfernen();
 
@@ -560,6 +659,13 @@ function start() {
   el("email").addEventListener("blur", pruefeEmailFeld);
   el("email").addEventListener("input", function () {
     if (el("email").getAttribute("aria-invalid") === "true") pruefeEmailFeld();
+  });
+
+  // Teilnahme: rote Markierung weg, sobald Ja oder Nein gewählt wurde
+  document.querySelectorAll('input[name="teilnahme"]').forEach(function (auswahl) {
+    auswahl.addEventListener("change", function () {
+      el("teilnahme").removeAttribute("aria-invalid");
+    });
   });
 
   // Popup schließen: mit dem Knopf, mit Klick neben das Bild oder mit der Esc-Taste (macht der Browser selbst)
